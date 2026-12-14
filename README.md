@@ -1,58 +1,81 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Laravel 3-Layer Architecture (`3-layer-architecture`)
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+This branch demonstrates organizing a Laravel application using the classic **3-Layer Architecture** inside `app/Src/`:
 
-## About Laravel
+1. **Presentation Layer** (`app/Src/Presentation`)
+2. **Business Layer** (`app/Src/Business`)
+3. **DataAccess Layer** (`app/Src/DataAccess`)
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+---
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Directory Structure
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+```text
+app/
+├── Providers/
+│   └── AppServiceProvider.php
+└── Src/
+    ├── Presentation/
+    │   ├── Console/
+    │   ├── Exceptions/
+    │   └── Http/
+    │       └── Controllers/
+    │           └── Controller.php
+    ├── Business/
+    │   ├── Actions/
+    │   ├── Events/
+    │   ├── Exceptions/
+    │   ├── Jobs/
+    │   ├── Listeners/
+    │   └── Policies/
+    └── DataAccess/
+        └── Models/
+            └── User.php
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+---
 
-## Contributing
+## Layers Overview
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+### 1. Presentation Layer (`App\Src\Presentation`)
+Responsible for handling incoming requests and delivering responses:
+- **Http/Controllers**: HTTP controllers and request/response handling.
+- **Console**: Artisan CLI commands.
+- **Exceptions**: Presentation-level exception rendering/handling.
 
-## Code of Conduct
+### 2. Business Layer (`App\Src\Business`)
+Contains the core application logic and domain rules, independent of HTTP or database details:
+- **Actions**: Single-purpose business operations / use cases.
+- **Events & Listeners**: Domain events and their handlers.
+- **Jobs**: Queued background business tasks.
+- **Policies**: Authorization rules.
+- **Exceptions**: Business/domain-specific exceptions.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+### 3. DataAccess Layer (`App\Src\DataAccess`)
+Responsible for data persistence and retrieval:
+- **Models**: Eloquent models (`App\Src\DataAccess\Models\User`, etc.).
 
-## Security Vulnerabilities
+---
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## Dependency Rule
 
-## License
+Each layer should only depend on the layer directly below it (or itself):
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+```text
+Presentation  ──▶  Business  ──▶  DataAccess
+```
+
+---
+
+## Laravel Framework Adaptations
+
+Because files were moved out of Laravel's default `app/Models`, `app/Http/Controllers`, `app/Console`, `app/Listeners`, and `app/Policies` directories, the following configurations were updated so Laravel's conventions continue to work seamlessly:
+
+- **PSR-4 Namespaces**: Updated `User.php` (`App\Src\DataAccess\Models`) and `Controller.php` (`App\Src\Presentation\Http\Controllers`) to match `composer.json` (`"App\\": "app/"`).
+- **Auth, Factories & Seeders**: Updated `User` imports in `config/auth.php`, `database/factories/UserFactory.php`, and `database/seeders/DatabaseSeeder.php`.
+- **Command & Event Discovery** (`bootstrap/app.php`):
+  - Registered `app/Src/Presentation/Console` via `withCommands([...])`.
+  - Registered `app/Src/Business/Listeners` via `withEvents(discover: [...])`.
+- **Factory & Policy Resolution** (`app/Providers/AppServiceProvider.php`):
+  - Configured `Factory::guessFactoryNamesUsing(...)` so `Model::factory()` resolves to `Database\Factories\*Factory`.
+  - Configured `Gate::guessPolicyNamesUsing(...)` so models under `App\Src\DataAccess\Models` resolve their policies under `App\Src\Business\Policies\*Policy`.

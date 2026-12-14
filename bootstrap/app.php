@@ -11,6 +11,12 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
+    ->withCommands([
+        __DIR__.'/../app/Src/Presentation/Console',
+    ])
+    ->withEvents(discover: [
+        __DIR__.'/../app/Src/Business/Listeners',
+    ])
     ->withMiddleware(function (Middleware $middleware): void {
         //
     })

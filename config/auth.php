@@ -1,6 +1,6 @@
 <?php
 
-use App\Models\User;
+use App\Src\DataAccess\Models\User;
 
 return [
 
