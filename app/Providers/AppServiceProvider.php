@@ -2,10 +2,10 @@
 
 namespace App\Providers;
 
-use Illuminate\Database\Eloquent\Factories\Factory;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
-use Illuminate\Support\Str;
+use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Gate;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -22,20 +22,18 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Factory::guessFactoryNamesUsing(function (string $modelName): string {
-            $relative = Str::startsWith($modelName, 'App\\Src\\DataAccess\\Models\\')
-                ? Str::after($modelName, 'App\\Src\\DataAccess\\Models\\')
-                : class_basename($modelName);
+        $shouldBeStrict = ! app()->isProduction();
 
-            return 'Database\\Factories\\'.$relative.'Factory';
-        });
+        Model::preventLazyLoading($shouldBeStrict);
+        Model::preventSilentlyDiscardingAttributes($shouldBeStrict);
+        Model::preventAccessingMissingAttributes($shouldBeStrict);
 
-        Gate::guessPolicyNamesUsing(function (string $modelClass): string {
-            $relative = Str::startsWith($modelClass, 'App\\Src\\DataAccess\\Models\\')
-                ? Str::after($modelClass, 'App\\Src\\DataAccess\\Models\\')
-                : class_basename($modelClass);
+        Factory::guessFactoryNamesUsing(
+            fn(string $model) => 'Database\\Factories\\' . class_basename($model) . 'Factory'
+        );
 
-            return 'App\\Src\\Business\\Policies\\'.$relative.'Policy';
-        });
+        Gate::guessPolicyNamesUsing(
+            fn(string $model) => 'App\\Src\\Business\\Policies\\' . class_basename($model) . '\\' . class_basename($model) . 'Policy'
+        );
     }
 }
