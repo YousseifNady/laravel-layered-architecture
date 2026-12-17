@@ -16,7 +16,7 @@ return new class extends Migration
 
             $table->foreignId('user_id')->constrained('users')->onDelete('restrict');
             $table->foreignId('book_id')->constrained('books')->onDelete('restrict');
-            $table->enum('status', ['waiting', 'approved', 'rejected'])->default('waiting');
+            $table->enum('status', ['waiting', 'notified', 'fulfilled', 'cancelled', 'expired'])->default('waiting');
             $table->dateTime('expires_at')->nullable();
             $table->dateTime('notified_at')->nullable();
 

@@ -2,10 +2,10 @@
 
 namespace App\Src\Business\Actions\Book;
 
-use App\Src\Business\Exceptions\Book\BookException;
+use App\Src\Business\Exceptions\Book\BookAlreadyExistsException;
 use App\Src\DataAccess\Models\Book;
 
-class AddBookAction
+class AddBook
 {
     public function handle(
         string $title,
@@ -32,10 +32,10 @@ class AddBookAction
 
     private function assertBookDoesNotExist(string $isbn): void
     {
-        $book = Book::where('isbn', $isbn)->first();
+        $isBookExists = Book::where('isbn', $isbn)->exists();
 
-        if (!empty($book)) {
-            throw BookException::BookAlreadyExists();
+        if ($isBookExists) {
+            throw new BookAlreadyExistsException();
         }
     }
 }

@@ -2,14 +2,14 @@
 
 namespace App\Src\Presentation\Http\Controllers\Book;
 
-use App\Src\Business\Actions\Book\AddBookAction;
+use App\Src\Business\Actions\Book\AddBook;
 use App\Src\Presentation\Http\Controllers\Controller;
 use App\Src\Presentation\Http\Requests\Book\StoreBookRequest;
-use App\Src\Presentation\Responses\ApiResponse;
+use App\Src\Presentation\Http\Responses\ApiResponse;
 
 class BookController extends Controller
 {
-    public function store(StoreBookRequest $request, AddBookAction $action)
+    public function store(StoreBookRequest $request, AddBook $action)
     {
         $data = $request->validated();
 

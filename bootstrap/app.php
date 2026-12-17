@@ -1,11 +1,11 @@
 <?php
 
+use App\Src\Business\Exceptions\BusinessException;
+use App\Src\Presentation\Exceptions\Common\BusinessExceptionRenderer;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
-use App\Presentation\Exceptions\ValidationExceptionRenderer;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -29,10 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
         );
 
         $exceptions->render(
-            fn(
-                ValidationException $e,
-                Request $request
-            ) => app(ValidationExceptionRenderer::class)
-                ->render($e, $request)
+            fn(BusinessException $e) =>
+            app(BusinessExceptionRenderer::class)->render($e)
         );
     })->create();

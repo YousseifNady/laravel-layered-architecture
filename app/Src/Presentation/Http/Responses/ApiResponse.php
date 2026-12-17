@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Src\Presentation\Responses;
+namespace App\Src\Presentation\Http\Responses;
 
 use Illuminate\Http\JsonResponse;
 

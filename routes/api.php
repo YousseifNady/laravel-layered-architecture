@@ -1,7 +1,7 @@
 <?php
 
 use App\Src\Presentation\Http\Controllers\Book\BookController;
-use App\Src\Presentation\Http\Controllers\Book\CopyController;
+use App\Src\Presentation\Http\Controllers\Copy\CopyController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -10,7 +10,7 @@ Route::prefix('v1')->group(function () {
 
         Route::post('/', [BookController::class, 'store']);
 
-        Route::prefix('{book}')->group(function () {
+        Route::prefix('{bookId}')->group(function () {
 
             Route::prefix('copies')->group(function () {
 

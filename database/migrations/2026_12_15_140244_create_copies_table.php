@@ -16,7 +16,7 @@ return new class extends Migration
 
             $table->foreignId('book_id')->constrained('books')->onDelete('restrict');
             $table->string('barcode')->unique();
-            $table->enum('status', ['available', 'unavailable'])->default('available');
+            $table->enum('status', ['available', 'loaned', 'on_hold'])->default('available');
 
             $table->index(['book_id', 'status']);
 

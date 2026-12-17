@@ -1,20 +1,20 @@
 <?php
 
-namespace App\Src\Presentation\Http\Controllers\Book;
+namespace App\Src\Presentation\Http\Controllers\Copy;
 
-use App\Src\Business\Actions\Book\AddCopyAction;
+use App\Src\Business\Actions\Copy\AddCopy;
 use App\Src\Presentation\Http\Controllers\Controller;
-use App\Src\Presentation\Http\Requests\Book\StoreCopyRequest;
-use App\Src\Presentation\Responses\ApiResponse;
+use App\Src\Presentation\Http\Requests\Copy\StoreCopyRequest;
+use App\Src\Presentation\Http\Responses\ApiResponse;
 
 class CopyController extends Controller
 {
-    public function store(StoreCopyRequest $request, AddCopyAction $action)
+    public function store(StoreCopyRequest $request, AddCopy $action, int $bookId)
     {
         $data = $request->validated();
 
         $action->handle(
-            bookId: $data['book_id'],
+            bookId: $bookId,
             barcode: $data['barcode']
         );
 
