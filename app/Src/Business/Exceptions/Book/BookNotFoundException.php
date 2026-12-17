@@ -2,9 +2,9 @@
 
 namespace App\Src\Business\Exceptions\Book;
 
-use App\Src\Business\Exceptions\Base\BusinessException;
+use App\Src\Business\Exceptions\Base\ResourceNotFoundException;
 
-class BookNotFoundException extends BusinessException
+class BookNotFoundException extends ResourceNotFoundException
 {
     public function __construct()
     {

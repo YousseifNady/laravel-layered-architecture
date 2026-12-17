@@ -2,9 +2,9 @@
 
 namespace App\Src\Business\Exceptions\Copy;
 
-use App\Src\Business\Exceptions\Base\BusinessException;
+use App\Src\Business\Exceptions\Base\InvalidStateTransitionException;
 
-class CopyAlreadyExistsException extends BusinessException
+class CopyAlreadyExistsException extends InvalidStateTransitionException
 {
     public function __construct()
     {

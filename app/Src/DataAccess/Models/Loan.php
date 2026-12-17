@@ -28,9 +28,9 @@ class Loan extends Model
     protected function casts(): array
     {
         return [
-            'borrowed_at' => 'datetime',
-            'due_at' => 'datetime',
-            'returned_at' => 'datetime',
+            'borrowed_at' => 'date',
+            'due_at' => 'date',
+            'returned_at' => 'date',
             'renewals_count' => 'integer',
         ];
     }

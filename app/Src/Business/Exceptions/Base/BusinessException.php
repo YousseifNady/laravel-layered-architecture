@@ -2,4 +2,6 @@
 
 namespace App\Src\Business\Exceptions\Base;
 
-abstract class BusinessException extends \RuntimeException {}
+use RuntimeException;
+
+abstract class BusinessException extends RuntimeException {}

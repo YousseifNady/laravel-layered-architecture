@@ -14,6 +14,7 @@ class StoreCopyRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'book_id' => ['required', 'integer'],
             'barcode' => ['required', 'string', 'max:255']
         ];
     }

@@ -2,9 +2,9 @@
 
 namespace App\Src\Business\Exceptions\Book;
 
-use App\Src\Business\Exceptions\Base\BusinessException;
+use App\Src\Business\Exceptions\Base\InvalidStateTransitionException;
 
-class BookAlreadyExistsException extends BusinessException
+class BookAlreadyExistsException extends InvalidStateTransitionException
 {
     public function __construct()
     {

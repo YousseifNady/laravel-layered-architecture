@@ -30,7 +30,8 @@ Business rules the code will implement:
 1. A member can have at most 3 active loans.
 2. A member with unpaid fines above a threshold cannot borrow.
 3. A borrowed copy is not available to anyone else.
-4. A loan lasts 14 days, can be renewed twice, and not if it is overdue or the book is reserved by someone else.
+4. A loan can last up to 14 days.
+The requested due date is provided by the client. can be renewed twice, and not if it is overdue or the book is reserved by someone else.
 5. Late return fine = overdue days x daily rate, capped at the book price.
 6. When a copy is returned and reservations exist, the first one in the queue is notified and has 48 hours.
 
@@ -132,6 +133,63 @@ The layers are **strict**:
 - **Enums are the single source of truth.** Status/role columns are plain `string` columns, and the enum (with its Eloquent cast and `Rule::enum()` in Form Requests) is what defines the allowed values. Migrations do **not** import enums, so changing an enum never silently changes an old migration. Default values are set in the Model or in the Action, not hard-coded in a migration.
 - **Money** (`price`, `daily_fine_rate`, fine `amount`) is stored as integers.
 - **Indexes** follow the queries the rules need (a member's active loans, available copies of a book, the reservation queue of a book, overdue loans, a member's unpaid fines).
+
+---
+
+## Borrowing a Copy
+
+The borrowing use case is implemented in the Business layer. The Action owns the business operation; the Controller only coordinates the request and response.
+
+### Borrowing rules
+
+The configured limits live in `config/business.php`:
+
+| Configuration | Default | Meaning |
+| --- | ---: | --- |
+| `business.max_loans_count` | `3` | Maximum number of active loans per member |
+| `business.max_borrow_days` | `14` | Maximum borrowing period in days |
+| `business.max_unpaid_fines` | `100` | Maximum total amount of unpaid fines a member may have and still borrow |
+
+Money is stored as integers in the application's smallest currency unit. The unpaid-fines rule compares the **sum of unpaid fine amounts** with the configured threshold. A member is blocked only when that sum is greater than the threshold.
+
+### Validation order
+
+The borrowing Action checks rules in this order:
+
+1. The requested copy exists. Otherwise, throw `CopyNotFoundException` (`404`).
+2. The copy is available. Otherwise, throw `CopyNotAvailableException` (`409`).
+3. The member has fewer than the configured maximum active loans. If the member already has 3 active loans, the next borrowing attempt is rejected with `LoanLimitExceededException` (`422`).
+4. The member's total unpaid fines do not exceed the configured threshold. Otherwise, throw `UnpaidFineExceededException` (`422`).
+5. The borrowing period does not exceed the configured maximum.
+
+The order is deliberate: if more than one rule is violated, the first failing check determines the exception returned to the client.
+
+### Transaction and concurrent borrowing
+
+The copy must be selected inside the database transaction using `lockForUpdate()`. The availability check, member-rule checks, loan creation, and changing the copy status to `loaned` belong to the same transaction.
+
+This serializes competing attempts to borrow the same copy: a second transaction waits for the row lock, then sees the updated state and cannot create another active loan for that copy. The lock must be acquired before checking availability; checking before the transaction or before acquiring the lock leaves a race condition.
+
+### HTTP error mapping
+
+Business exceptions remain independent of HTTP. The Presentation layer maps their base types to HTTP responses:
+
+| Business exception type | HTTP status |
+| --- | ---: |
+| `ResourceNotFoundException` | `404 Not Found` |
+| `InvalidStateTransitionException` | `409 Conflict` |
+| `BusinessRuleViolationException` | `422 Unprocessable Content` |
+| Other `BusinessException` | `400 Bad Request` |
+
+Validation errors are a separate Presentation concern. Laravel's `ValidationException` is not a `BusinessException`; for API requests, register a dedicated exception renderer that returns the same `ApiResponse::error()` envelope with status `422` and the validation errors in its `errors` field. `shouldRenderJsonWhen()` only selects JSON rendering; it does not by itself normalize Laravel's default validation response envelope.
+
+### Temporary member identity
+
+Authentication and authorization are not part of this stage. The Action currently uses a seeded member as a temporary stand-in. When authentication and the Loan Policy are introduced, the member identity should come from the authenticated user rather than from request input or a hard-coded/seeder-dependent lookup.
+
+### Current implementation note
+
+This section documents the intended borrowing contract. Keep it aligned with the Action, route, and exception classes as the implementation evolves. In particular, the copy lock, availability conflict, active-loan threshold (`>=` before creating the next loan), and validation-error renderer must exist in code before considering the use case complete.
 
 ---
 

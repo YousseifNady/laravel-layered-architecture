@@ -1,0 +1,171 @@
+<?php
+
+namespace App\Src\Business\Actions\Loan;
+
+use App\Src\Business\Exceptions\Copy\CopyNotAvailableException;
+use App\Src\Business\Exceptions\Copy\CopyNotFoundException;
+use App\Src\Business\Exceptions\Fine\UnpaidFineExceededException;
+use App\Src\Business\Exceptions\Loan\BorrowPeriodExceededException;
+use App\Src\Business\Exceptions\Loan\BorrowTimeNotBeforeDueTImeException;
+use App\Src\Business\Exceptions\Loan\InvalidBorrowTimeFormatException;
+use App\Src\Business\Exceptions\Loan\InvalidDueTimeFormatException;
+use App\Src\Business\Exceptions\Loan\LoanLimitExceededException;
+use App\Src\DataAccess\Enums\Copy\CopyStatus;
+use App\Src\DataAccess\Models\Copy;
+use App\Src\DataAccess\Models\Loan;
+use App\Src\DataAccess\Models\User;
+use Carbon\Carbon;
+use Carbon\Exceptions\InvalidFormatException;
+use Illuminate\Support\Facades\DB;
+
+class AddLoan
+{
+    public function handle(
+        int $copyId,
+        string $borrowedAt,
+        string $dueAt
+    ): void {
+        [$borrowedAt, $dueAt] = $this->validateBeforeBorrow(
+            $borrowedAt,
+            $dueAt
+        );
+
+        DB::transaction(function () use ($copyId, $borrowedAt, $dueAt) {
+            $copy = $this->findCopy($copyId);
+            $user = $this->getUser();
+
+            $this->assertLoanLimitNotExceeded($user);
+            $this->assertFinesLimitNotExceeded($user);
+
+            Loan::create([
+                'user_id' => $user->id,
+                'copy_id' => $copyId,
+                'borrowed_at' => $borrowedAt,
+                'due_at' => $dueAt,
+            ]);
+
+            $copy->update(['status' => CopyStatus::Loaned]);
+        });
+    }
+
+    private function getUser(): User
+    {
+        /**
+         * Mocked because no auth
+         * 'user_id' => auth()->id()
+         */
+        return User::query()
+            ->lockForUpdate()
+            ->first();
+    }
+
+    private function findCopy(int $copyId): Copy
+    {
+        $copy = Copy::query()
+            ->lockForUpdate()
+            ->find($copyId);
+
+        if (! $copy) {
+            throw new CopyNotFoundException();
+        }
+
+        if ($copy->status !== CopyStatus::Available) {
+            throw new CopyNotAvailableException();
+        }
+
+        return $copy;
+    }
+
+    /** @return array{0: Carbon, 1: Carbon} */
+    private function validateBeforeBorrow(string $borrowedAt, string $dueAt): array
+    {
+        $borrowedTime = $this->getBorrowedTime($borrowedAt);
+        $dueTime = $this->getDueTime($dueAt);
+
+        $this->assertBorrowPeriodIsValid($borrowedTime, $dueTime);
+        $this->assertBorrowPeriodNotExceeded($borrowedTime, $dueTime);
+
+        return [$borrowedTime, $dueTime];
+    }
+
+    private function parseDate(string $date): ?Carbon
+    {
+        try {
+            $parsedDate = Carbon::createFromFormat('!Y-m-d', $date);
+        } catch (InvalidFormatException) {
+            return null;
+        }
+
+        if (! $parsedDate || $parsedDate->format('Y-m-d') !== $date) {
+            return null;
+        }
+
+        return $parsedDate;
+    }
+
+    private function getBorrowedTime(string $borrowedAt): Carbon
+    {
+        $borrowedTime = $this->parseDate($borrowedAt);
+
+        if (!$borrowedTime) {
+            throw new InvalidBorrowTimeFormatException();
+        }
+
+        return $borrowedTime;
+    }
+
+    private function getDueTime(string $dueAt): Carbon
+    {
+        $dueTime = $this->parseDate($dueAt);
+
+        if (!$dueTime) {
+            throw new InvalidDueTimeFormatException();
+        }
+
+        return $dueTime;
+    }
+
+    private function assertBorrowPeriodIsValid(Carbon $borrowedAt, Carbon $dueAt): void
+    {
+        if ($borrowedAt->greaterThanOrEqualTo($dueAt)) {
+            throw new BorrowTimeNotBeforeDueTImeException();
+        }
+    }
+
+    private function assertBorrowPeriodNotExceeded(Carbon $borrowedAt, Carbon $dueAt): void
+    {
+        $allowedBorrowDays = config('business.max_borrow_days');
+
+        $borrowDays = $borrowedAt->diffInDays($dueAt);
+
+        if ($borrowDays > $allowedBorrowDays) {
+            throw new BorrowPeriodExceededException();
+        }
+    }
+
+    private function assertLoanLimitNotExceeded(User $user): void
+    {
+        $activeLoansCount = $user->loans()
+            ->active()
+            ->count();
+
+        $allowedLoansCount = config('business.max_loans_count');
+
+        if ($activeLoansCount >= $allowedLoansCount) {
+            throw new LoanLimitExceededException();
+        }
+    }
+
+    private function assertFinesLimitNotExceeded(User $user): void
+    {
+        $unpaidFinesAmount = $user->fines()
+            ->unpaid()
+            ->sum('amount');
+
+        $allowedUnpaidFinesAmount = config('business.max_unpaid_fines');
+
+        if ($unpaidFinesAmount > $allowedUnpaidFinesAmount) {
+            throw new UnpaidFineExceededException();
+        }
+    }
+}

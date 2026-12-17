@@ -9,12 +9,12 @@ use App\Src\Presentation\Http\Responses\ApiResponse;
 
 class CopyController extends Controller
 {
-    public function store(StoreCopyRequest $request, AddCopy $action, int $bookId)
+    public function store(StoreCopyRequest $request, AddCopy $action)
     {
         $data = $request->validated();
 
         $action->handle(
-            bookId: $bookId,
+            bookId: $data['book_id'],
             barcode: $data['barcode']
         );
 
