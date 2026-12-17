@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  */
 class LoanFactory extends Factory
 {
+    protected $model = Loan::class;
+
     /**
      * Define the model's default state.
      *

@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  */
 class FineFactory extends Factory
 {
+    protected $model = Fine::class;
+
     /**
      * Define the model's default state.
      *

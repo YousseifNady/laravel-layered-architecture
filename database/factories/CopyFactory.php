@@ -2,7 +2,7 @@
 
 namespace Database\Factories;
 
-use App\Src\Business\Enums\Copy\CopyStatus;
+use App\Src\DataAccess\Enums\Copy\CopyStatus;
 use App\Src\DataAccess\Models\Book;
 use App\Src\DataAccess\Models\Copy;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  */
 class CopyFactory extends Factory
 {
+    protected $model = Copy::class;
+
     /**
      * Define the model's default state.
      *

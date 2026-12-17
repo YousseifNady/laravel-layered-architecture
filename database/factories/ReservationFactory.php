@@ -2,7 +2,7 @@
 
 namespace Database\Factories;
 
-use App\Src\Business\Enums\Reservation\ReservationStatus;
+use App\Src\DataAccess\Enums\Reservation\ReservationStatus;
 use App\Src\DataAccess\Models\Book;
 use App\Src\DataAccess\Models\Reservation;
 use App\Src\DataAccess\Models\User;
@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  */
 class ReservationFactory extends Factory
 {
+    protected $model = Reservation::class;
+
     /**
      * Define the model's default state.
      *
