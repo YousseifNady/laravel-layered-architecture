@@ -2,7 +2,7 @@
 
 namespace App\Src\Business\Actions\Loan;
 
-use App\Src\Business\Events\Loan\CopyReturned;
+use App\Src\Business\Events\Loan\BookReturned;
 use App\Src\Business\Exceptions\Loan\LoanAlreadyReturnedException;
 use App\Src\Business\Exceptions\Loan\LoanNotFoundException;
 use App\Src\DataAccess\Enums\Copy\CopyStatus;
@@ -32,7 +32,7 @@ class ReturnCopy
             return $loan;
         });
 
-        $this->dispatchCopyReturned($loan);
+        $this->dispatchBookReturned($loan);
         $loan->load('fines');
 
         return $loan;
@@ -129,11 +129,12 @@ class ReturnCopy
             ->count();
     }
 
-    private function dispatchCopyReturned(Loan $loan): void
+    private function dispatchBookReturned(Loan $loan): void
     {
-        event(new CopyReturned(
-            loanId: $loan->id,
-            copyId: $loan->copy_id,
-        ));
+        event(
+            new BookReturned(
+                bookId: $loan->copy->book_id
+            )
+        );
     }
 }

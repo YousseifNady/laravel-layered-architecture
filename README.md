@@ -142,13 +142,13 @@ The borrowing use case is implemented in the Business layer. The Action owns the
 
 ### Borrowing rules
 
-The configured limits live in `config/business.php`:
+The configured limits live in `config/library.php`:
 
 | Configuration | Default | Meaning |
 | --- | ---: | --- |
-| `business.max_loans_count` | `3` | Maximum number of active loans per member |
-| `business.max_borrow_days` | `14` | Maximum borrowing period in days |
-| `business.max_unpaid_fines` | `100` | Maximum total amount of unpaid fines a member may have and still borrow |
+| `library.max_loans_count` | `3` | Maximum number of active loans per member |
+| `library.max_borrow_days` | `14` | Maximum borrowing period in days |
+| `library.max_unpaid_fines` | `100` | Maximum total amount of unpaid fines a member may have and still borrow |
 
 Money is stored as integers in the application's smallest currency unit. The unpaid-fines rule compares the **sum of unpaid fine amounts** with the configured threshold. A member is blocked only when that sum is greater than the threshold.
 
@@ -193,9 +193,27 @@ This section documents the intended borrowing contract. Keep it aligned with the
 
 ---
 
+## Reservations
+
+Reservations are created with `POST /api/v1/reservations` and cancelled with
+`POST /api/v1/reservations/{reservationId}/cancel`. A reservation has no `copy_id`:
+copies of the same book are interchangeable, so an `on_hold` copy is allocated
+by count rather than by identity. The invariant is that a book's number of
+`on_hold` copies equals its number of `notified` reservations. Breaking this
+invariant can leave copies held for nobody or let a non-owner borrow a held copy.
+The notification hold duration is configured by `library.reservation_hold_hours`
+and defaults to 48 hours.
+
+The invariant is maintained across four Actions: `ReturnCopy`,
+`NotifyNextInQueue`, `BorrowBook` (`AddLoan` in this branch), and
+`CancelReservation`. Its rules are therefore distributed rather than owned in one
+place; the aggregate in the 4-layer architecture branch addresses that limitation.
+The notification listener is queued, while the mailable is sent by the listener
+after its transaction completes.
+
 ## Returning a Copy
 
-The return operation is handled by the `ReturnCopy` Action in one database transaction. It locks the loan, rejects a loan that has already been returned, records `returned_at`, calculates and creates a fine when needed, and updates the copy status. Reservation demand is the number of unexpired `waiting` and `notified` reservations for the book; supply is the number of its copies already `on_hold`. The returned copy becomes `on_hold` only when demand exceeds supply; otherwise it becomes `available`. The `CopyReturned` event is dispatched after the transaction commits.
+The return operation is handled by the `ReturnCopy` Action in one database transaction. It locks the loan, rejects a loan that has already been returned, records `returned_at`, calculates and creates a fine when needed, and updates the copy status. Reservation demand is the number of unexpired `waiting` and `notified` reservations for the book; supply is the number of its copies already `on_hold`. The returned copy becomes `on_hold` only when demand exceeds supply; otherwise it becomes `available`. The `BookReturned` event is dispatched after the transaction commits.
 
 Late days are calculated from the positive difference between `returned_at` and `due_at` in seconds, divided by 86,400 and rounded up. Returning at or before `due_at` incurs no fine. The fine is `late days × book.daily_fine_rate`, capped at `book.price`; all amounts are integers, and a zero fine does not create a row.
 
@@ -235,7 +253,7 @@ Instead, pass the **fully qualified class name** (with backslashes, quoted). Gen
 | Form Request | `php artisan make:request "App\Src\Presentation\Http\Requests\Loan\BorrowBookRequest"` |
 | Console command | `php artisan make:command "App\Src\Presentation\Console\Loan\MarkOverdueLoans"` |
 | Action | `php artisan make:class "App\Src\Business\Actions\Loan\BorrowBook"` |
-| Event | `php artisan make:event "App\Src\Business\Events\Loan\CopyReturned"` |
+| Event | `php artisan make:event "App\Src\Business\Events\Loan\BookReturned"` |
 | Listener | `php artisan make:listener "App\Src\Business\Listeners\Reservation\NotifyNextReservation"` |
 | Exception | `php artisan make:exception "App\Src\Business\Exceptions\Loan\LoanLimitExceeded"` |
 | Job | `php artisan make:job "App\Src\Business\Jobs\Loan\SendOverdueReminders"` |

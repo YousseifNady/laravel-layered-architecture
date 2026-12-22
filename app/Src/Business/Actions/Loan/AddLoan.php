@@ -11,8 +11,10 @@ use App\Src\Business\Exceptions\Loan\InvalidBorrowTimeFormatException;
 use App\Src\Business\Exceptions\Loan\InvalidDueTimeFormatException;
 use App\Src\Business\Exceptions\Loan\LoanLimitExceededException;
 use App\Src\DataAccess\Enums\Copy\CopyStatus;
+use App\Src\DataAccess\Enums\Reservation\ReservationStatus;
 use App\Src\DataAccess\Models\Copy;
 use App\Src\DataAccess\Models\Loan;
+use App\Src\DataAccess\Models\Reservation;
 use App\Src\DataAccess\Models\User;
 use Carbon\Carbon;
 use Carbon\Exceptions\InvalidFormatException;
@@ -33,9 +35,14 @@ class AddLoan
         DB::transaction(function () use ($copyId, $borrowedAt, $dueAt) {
             $copy = $this->findCopy($copyId);
             $user = $this->getUser();
+            $reservation = $this->findReservationForOnHoldCopy($copy, $user);
 
             $this->assertLoanLimitNotExceeded($user);
             $this->assertFinesLimitNotExceeded($user);
+
+            $reservation?->update([
+                'status' => ReservationStatus::Fulfilled,
+            ]);
 
             Loan::create([
                 'user_id' => $user->id,
@@ -69,11 +76,32 @@ class AddLoan
             throw new CopyNotFoundException;
         }
 
-        if ($copy->status !== CopyStatus::Available) {
+        return $copy;
+    }
+
+    private function findReservationForOnHoldCopy(Copy $copy, User $user): ?Reservation
+    {
+        if ($copy->status === CopyStatus::Available) {
+            return null;
+        }
+
+        if ($copy->status !== CopyStatus::OnHold) {
             throw new CopyNotAvailableException;
         }
 
-        return $copy;
+        $reservation = Reservation::query()
+            ->where('book_id', $copy->book_id)
+            ->where('user_id', $user->id)
+            ->where('status', ReservationStatus::Notified)
+            ->where('expires_at', '>', now())
+            ->lockForUpdate()
+            ->first();
+
+        if (! $reservation) {
+            throw new CopyNotAvailableException;
+        }
+
+        return $reservation;
     }
 
     /** @return array{0: Carbon, 1: Carbon} */
@@ -134,7 +162,7 @@ class AddLoan
 
     private function assertBorrowPeriodNotExceeded(Carbon $borrowedAt, Carbon $dueAt): void
     {
-        $allowedBorrowDays = config('business.max_borrow_days');
+        $allowedBorrowDays = config('library.max_borrow_days');
 
         $borrowDays = $borrowedAt->diffInDays($dueAt);
 
@@ -149,7 +177,7 @@ class AddLoan
             ->active()
             ->count();
 
-        $allowedLoansCount = config('business.max_loans_count');
+        $allowedLoansCount = config('library.max_loans_count');
 
         if ($activeLoansCount >= $allowedLoansCount) {
             throw new LoanLimitExceededException;
@@ -162,7 +190,7 @@ class AddLoan
             ->unpaid()
             ->sum('amount');
 
-        $allowedUnpaidFinesAmount = config('business.max_unpaid_fines');
+        $allowedUnpaidFinesAmount = config('library.max_unpaid_fines');
 
         if ($unpaidFinesAmount > $allowedUnpaidFinesAmount) {
             throw new UnpaidFineExceededException;
