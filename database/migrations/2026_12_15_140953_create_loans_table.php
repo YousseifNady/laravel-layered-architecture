@@ -17,8 +17,8 @@ return new class extends Migration
             $table->foreignId('user_id')->constrained('users')->onDelete('restrict');
             $table->foreignId('copy_id')->constrained('copies')->onDelete('restrict');
             $table->date('borrowed_at');
-            $table->date('due_at');
-            $table->date('returned_at')->nullable();
+            $table->dateTime('due_at');
+            $table->dateTime('returned_at')->nullable();
             $table->unsignedSmallInteger('renewals_count')->default(0);
 
             $table->index(['user_id', 'returned_at']);

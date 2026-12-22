@@ -29,8 +29,8 @@ class Loan extends Model
     {
         return [
             'borrowed_at' => 'date',
-            'due_at' => 'date',
-            'returned_at' => 'date',
+            'due_at' => 'datetime',
+            'returned_at' => 'datetime',
             'renewals_count' => 'integer',
         ];
     }

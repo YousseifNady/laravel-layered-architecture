@@ -193,6 +193,18 @@ This section documents the intended borrowing contract. Keep it aligned with the
 
 ---
 
+## Returning a Copy
+
+The return operation is handled by the `ReturnCopy` Action in one database transaction. It locks the loan, rejects a loan that has already been returned, records `returned_at`, calculates and creates a fine when needed, and updates the copy status. Reservation demand is the number of unexpired `waiting` and `notified` reservations for the book; supply is the number of its copies already `on_hold`. The returned copy becomes `on_hold` only when demand exceeds supply; otherwise it becomes `available`. The `CopyReturned` event is dispatched after the transaction commits.
+
+Late days are calculated from the positive difference between `returned_at` and `due_at` in seconds, divided by 86,400 and rounded up. Returning at or before `due_at` incurs no fine. The fine is `late days × book.daily_fine_rate`, capped at `book.price`; all amounts are integers, and a zero fine does not create a row.
+
+The fine calculation is currently private to `ReturnCopy`. It cannot be shared with another Action without duplication; extracting reusable domain behavior is left to the 4-layer architecture branch.
+
+The return route is `POST /api/v1/loans/{loanId}/return`, following this branch's existing `v1` API prefix.
+
+---
+
 ## Laravel Framework Adaptations
 
 Because files were moved out of Laravel's default `app/Models`, `app/Http/Controllers`, `app/Console`, `app/Listeners`, and `app/Policies` directories, the following changes were needed for Laravel's conventions to keep working:
@@ -223,7 +235,7 @@ Instead, pass the **fully qualified class name** (with backslashes, quoted). Gen
 | Form Request | `php artisan make:request "App\Src\Presentation\Http\Requests\Loan\BorrowBookRequest"` |
 | Console command | `php artisan make:command "App\Src\Presentation\Console\Loan\MarkOverdueLoans"` |
 | Action | `php artisan make:class "App\Src\Business\Actions\Loan\BorrowBook"` |
-| Event | `php artisan make:event "App\Src\Business\Events\Loan\BookReturned"` |
+| Event | `php artisan make:event "App\Src\Business\Events\Loan\CopyReturned"` |
 | Listener | `php artisan make:listener "App\Src\Business\Listeners\Reservation\NotifyNextReservation"` |
 | Exception | `php artisan make:exception "App\Src\Business\Exceptions\Loan\LoanLimitExceeded"` |
 | Job | `php artisan make:job "App\Src\Business\Jobs\Loan\SendOverdueReminders"` |

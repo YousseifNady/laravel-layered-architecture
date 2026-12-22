@@ -44,7 +44,7 @@ class AddLoan
                 'due_at' => $dueAt,
             ]);
 
-            $copy->update(['status' => CopyStatus::Loaned]);
+            $this->setCopyAsLoaned($copy);
         });
     }
 
@@ -66,11 +66,11 @@ class AddLoan
             ->find($copyId);
 
         if (! $copy) {
-            throw new CopyNotFoundException();
+            throw new CopyNotFoundException;
         }
 
         if ($copy->status !== CopyStatus::Available) {
-            throw new CopyNotAvailableException();
+            throw new CopyNotAvailableException;
         }
 
         return $copy;
@@ -107,8 +107,8 @@ class AddLoan
     {
         $borrowedTime = $this->parseDate($borrowedAt);
 
-        if (!$borrowedTime) {
-            throw new InvalidBorrowTimeFormatException();
+        if (! $borrowedTime) {
+            throw new InvalidBorrowTimeFormatException;
         }
 
         return $borrowedTime;
@@ -118,8 +118,8 @@ class AddLoan
     {
         $dueTime = $this->parseDate($dueAt);
 
-        if (!$dueTime) {
-            throw new InvalidDueTimeFormatException();
+        if (! $dueTime) {
+            throw new InvalidDueTimeFormatException;
         }
 
         return $dueTime;
@@ -128,7 +128,7 @@ class AddLoan
     private function assertBorrowPeriodIsValid(Carbon $borrowedAt, Carbon $dueAt): void
     {
         if ($borrowedAt->greaterThanOrEqualTo($dueAt)) {
-            throw new BorrowTimeNotBeforeDueTImeException();
+            throw new BorrowTimeNotBeforeDueTImeException;
         }
     }
 
@@ -139,7 +139,7 @@ class AddLoan
         $borrowDays = $borrowedAt->diffInDays($dueAt);
 
         if ($borrowDays > $allowedBorrowDays) {
-            throw new BorrowPeriodExceededException();
+            throw new BorrowPeriodExceededException;
         }
     }
 
@@ -152,7 +152,7 @@ class AddLoan
         $allowedLoansCount = config('business.max_loans_count');
 
         if ($activeLoansCount >= $allowedLoansCount) {
-            throw new LoanLimitExceededException();
+            throw new LoanLimitExceededException;
         }
     }
 
@@ -165,7 +165,12 @@ class AddLoan
         $allowedUnpaidFinesAmount = config('business.max_unpaid_fines');
 
         if ($unpaidFinesAmount > $allowedUnpaidFinesAmount) {
-            throw new UnpaidFineExceededException();
+            throw new UnpaidFineExceededException;
         }
+    }
+
+    private function setCopyAsLoaned(Copy $copy): void
+    {
+        $copy->update(['status' => CopyStatus::Loaned]);
     }
 }

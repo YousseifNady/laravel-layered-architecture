@@ -1,8 +1,8 @@
 <?php
 
 use App\Src\Presentation\Http\Controllers\Book\BookController;
-use App\Src\Presentation\Http\Controllers\Loan\LoanController;
 use App\Src\Presentation\Http\Controllers\Copy\CopyController;
+use App\Src\Presentation\Http\Controllers\Loan\LoanController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -20,5 +20,10 @@ Route::prefix('v1')->group(function () {
     Route::prefix('loans')->group(function () {
 
         Route::post('/', [LoanController::class, 'store']);
+
+        Route::prefix('{loanId}')->group(function () {
+
+            Route::post('return', [LoanController::class, 'returnCopy']);
+        });
     });
 });
