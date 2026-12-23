@@ -22,6 +22,7 @@ class LoanResource extends JsonResource
             'copy_id' => $this->copy_id,
             'due_at' => $this->due_at->toISOString(),
             'returned_at' => $this->returned_at?->toISOString(),
+            'renewals_count' => $this->renewals_count,
             'fine' => $fine ? new FineResource($fine) : [],
         ];
     }

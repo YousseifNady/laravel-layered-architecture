@@ -25,6 +25,8 @@ Route::prefix('v1')->group(function () {
         Route::prefix('{loanId}')->group(function () {
 
             Route::post('return', 'returnCopy');
+
+            Route::post('renew', 'renew');
         });
     });
 

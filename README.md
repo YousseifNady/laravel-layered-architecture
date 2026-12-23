@@ -30,8 +30,7 @@ Business rules the code will implement:
 1. A member can have at most 3 active loans.
 2. A member with unpaid fines above a threshold cannot borrow.
 3. A borrowed copy is not available to anyone else.
-4. A loan can last up to 14 days.
-The requested due date is provided by the client. can be renewed twice, and not if it is overdue or the book is reserved by someone else.
+4. A loan can last up to 14 days and can be renewed at most twice. Renewal is not allowed when the loan is overdue or the book is reserved by someone else.
 5. Late return fine = overdue days x daily rate, capped at the book price.
 6. When a copy is returned and reservations exist, the first one in the queue is notified and has 48 hours.
 
@@ -148,6 +147,8 @@ The configured limits live in `config/library.php`:
 | --- | ---: | --- |
 | `library.max_loans_count` | `3` | Maximum number of active loans per member |
 | `library.max_borrow_days` | `14` | Maximum borrowing period in days |
+| `library.max_renewals` | `2` | Maximum number of renewals per loan |
+| `library.loan_days` | `14` | Number of days added to the previous due date on renewal |
 | `library.max_unpaid_fines` | `100` | Maximum total amount of unpaid fines a member may have and still borrow |
 
 Money is stored as integers in the application's smallest currency unit. The unpaid-fines rule compares the **sum of unpaid fine amounts** with the configured threshold. A member is blocked only when that sum is greater than the threshold.
@@ -220,6 +221,20 @@ Late days are calculated from the positive difference between `returned_at` and 
 The fine calculation is currently private to `ReturnCopy`. It cannot be shared with another Action without duplication; extracting reusable domain behavior is left to the 4-layer architecture branch.
 
 The return route is `POST /api/v1/loans/{loanId}/return`, following this branch's existing `v1` API prefix.
+
+## Renewing a Loan
+
+The renewal route is `POST /api/v1/loans/{loanId}/renew`. The `RenewLoan` Action locks the loan row and performs the checks in this order:
+
+1. The loan exists; otherwise, return `404`.
+2. The loan has not been returned; otherwise, return `409`.
+3. The loan is not overdue; otherwise, return `422`. A renewal at the exact due time is allowed.
+4. The loan has fewer than `library.max_renewals` renewals; otherwise, return `422`.
+5. No other member has a `waiting` or `notified` reservation for the book; otherwise, return `409`. A reservation by the borrowing member does not block renewal.
+
+A successful renewal adds `library.loan_days` to the existing `due_at` value and increments `renewals_count`. Unpaid fines block borrowing only; they do not prevent renewal.
+
+The overdue check is intentionally repeated in `ReturnCopy`, `RenewLoan`, and the overdue-processing Job rather than shared across layers. This is a known limitation of the current architecture. SQLite ignores `lockForUpdate()`, so testing real concurrent renewals requires MySQL or PostgreSQL.
 
 ---
 

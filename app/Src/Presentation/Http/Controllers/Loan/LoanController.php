@@ -3,6 +3,7 @@
 namespace App\Src\Presentation\Http\Controllers\Loan;
 
 use App\Src\Business\Actions\Loan\AddLoan;
+use App\Src\Business\Actions\Loan\RenewLoan;
 use App\Src\Business\Actions\Loan\ReturnCopy;
 use App\Src\Presentation\Http\Controllers\Controller;
 use App\Src\Presentation\Http\Requests\Loan\StoreLoanRequest;
@@ -38,5 +39,12 @@ class LoanController extends Controller
             data: $responseData,
             message: 'Loan returned successfully'
         );
+    }
+
+    public function renew(RenewLoan $action, int $loanId): JsonResponse
+    {
+        $action->handle(loanId: $loanId);
+
+        return ApiResponse::success(message: 'Loan renewed successfully');
     }
 }
