@@ -21,5 +21,8 @@ jobs:
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist
 
+      - name: Prepare application environment
+        run: cp .env.example .env && php artisan key:generate --force --no-interaction
+
       - name: Run tests
         run: php artisan test --compact
