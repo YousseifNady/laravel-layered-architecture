@@ -44,9 +44,8 @@ class PayFineTest extends TestCase
     {
         $this->authenticateAsLibrarian();
         $paidAt = Carbon::parse('2026-12-20 08:00:00');
-        $fine = Fine::factory()->create([
-            'paid_at' => $paidAt,
-        ]);
+        $this->travelTo($paidAt);
+        $fine = Fine::factory()->paid()->create();
 
         $this->postJson("/api/v1/fines/{$fine->id}/pay")->assertConflict();
 

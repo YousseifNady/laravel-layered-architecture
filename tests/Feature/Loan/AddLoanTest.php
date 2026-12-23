@@ -8,6 +8,7 @@ use App\Src\DataAccess\Enums\Copy\CopyStatus;
 use App\Src\DataAccess\Enums\Reservation\ReservationStatus;
 use App\Src\DataAccess\Models\Book;
 use App\Src\DataAccess\Models\Copy;
+use App\Src\DataAccess\Models\Loan;
 use App\Src\DataAccess\Models\Reservation;
 use App\Src\DataAccess\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -33,6 +34,29 @@ class AddLoanTest extends TestCase
         ]);
         $this->assertDatabaseHas('copies', [
             'id' => $copy->id,
+            'status' => CopyStatus::Loaned->value,
+        ]);
+    }
+
+    public function test_returns_422_when_the_borrower_reaches_the_three_loan_limit(): void
+    {
+        $librarian = $this->authenticateAsLibrarian();
+        $book = Book::factory()->create();
+        $copies = Copy::factory()->count(4)->for($book)->loaned()->create();
+
+        foreach ($copies->take(3) as $copy) {
+            Loan::factory()
+                ->for($librarian)
+                ->for($copy)
+                ->create();
+        }
+
+        $response = $this->borrowCopy($copies->last());
+
+        $response->assertConflict();
+        $this->assertDatabaseCount('loans', 3);
+        $this->assertDatabaseHas('copies', [
+            'id' => $copies->last()->id,
             'status' => CopyStatus::Loaned->value,
         ]);
     }

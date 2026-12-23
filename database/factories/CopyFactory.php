@@ -27,4 +27,11 @@ class CopyFactory extends Factory
             'status' => CopyStatus::Available->value,
         ];
     }
+
+    public function loaned(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'status' => CopyStatus::Loaned->value,
+        ]);
+    }
 }

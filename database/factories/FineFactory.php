@@ -28,4 +28,11 @@ class FineFactory extends Factory
             'paid_at' => null,
         ];
     }
+
+    public function paid(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'paid_at' => now(),
+        ]);
+    }
 }

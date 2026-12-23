@@ -43,6 +43,67 @@ class ReturnCopyTest extends TestCase
         $this->assertNull($loan->fresh()->returned_at);
     }
 
+    public function test_creates_a_fine_for_a_loan_returned_one_hour_late(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-23 10:00:00'));
+        $this->authenticateAsLibrarian();
+        $loan = $this->createOverdueLoan(now()->subHour());
+
+        $response = $this->postJson("/api/v1/loans/{$loan->id}/return");
+
+        $response->assertOk();
+        $this->assertDatabaseHas('fines', [
+            'loan_id' => $loan->id,
+            'user_id' => $loan->user_id,
+            'amount' => 100,
+            'paid_at' => null,
+        ]);
+    }
+
+    public function test_creates_a_fine_for_a_loan_returned_one_day_late(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-23 10:00:00'));
+        $this->authenticateAsLibrarian();
+        $loan = $this->createOverdueLoan(now()->subDay());
+
+        $response = $this->postJson("/api/v1/loans/{$loan->id}/return");
+
+        $response->assertOk();
+        $this->assertDatabaseHas('fines', [
+            'loan_id' => $loan->id,
+            'user_id' => $loan->user_id,
+            'amount' => 100,
+            'paid_at' => null,
+        ]);
+    }
+
+    public function test_caps_the_overdue_fine_at_the_book_price_after_twenty_days(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-23 10:00:00'));
+        $this->authenticateAsLibrarian();
+        $loan = $this->createOverdueLoan(now()->subDays(21), dailyFineRate: 100, bookPrice: 2000);
+
+        $response = $this->postJson("/api/v1/loans/{$loan->id}/return");
+
+        $response->assertOk();
+        $this->assertDatabaseHas('fines', [
+            'loan_id' => $loan->id,
+            'amount' => 2000,
+        ]);
+    }
+
+    public function test_does_not_create_a_fine_when_a_loan_is_returned_on_time(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-23 10:00:00'));
+        $this->authenticateAsLibrarian();
+        $loan = $this->createLoan(User::factory()->create());
+
+        $response = $this->postJson("/api/v1/loans/{$loan->id}/return");
+
+        $response->assertOk();
+        $this->assertDatabaseCount('fines', 0);
+    }
+
     private function createLoan(User $owner): Loan
     {
         $book = Book::factory()->create();
@@ -54,5 +115,24 @@ class ReturnCopyTest extends TestCase
             ->create([
                 'due_at' => now()->addDay(),
             ]);
+    }
+
+    private function createOverdueLoan(
+        Carbon $dueAt,
+        int $dailyFineRate = 100,
+        int $bookPrice = 5000
+    ): Loan {
+        $user = User::factory()->create();
+        $book = Book::factory()->create([
+            'daily_fine_rate' => $dailyFineRate,
+            'price' => $bookPrice,
+        ]);
+        $copy = Copy::factory()->for($book)->loaned()->create();
+
+        return Loan::factory()
+            ->overdue()
+            ->for($user)
+            ->for($copy)
+            ->create(['due_at' => $dueAt]);
     }
 }

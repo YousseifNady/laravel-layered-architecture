@@ -30,4 +30,13 @@ class ReservationFactory extends Factory
             'notified_at' => null,
         ];
     }
+
+    public function notified(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'status' => ReservationStatus::Notified->value,
+            'expires_at' => now()->addHours(config('library.reservation_hold_hours')),
+            'notified_at' => now(),
+        ]);
+    }
 }

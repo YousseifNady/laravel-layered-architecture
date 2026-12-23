@@ -1,5 +1,7 @@
 # Laravel 3-Layer Architecture (`3-layer-architecture`)
 
+[![Tests](https://github.com/YousseifNady/laravel-layered-architecture/actions/workflows/tests.yml/badge.svg)](https://github.com/YousseifNady/laravel-layered-architecture/actions/workflows/tests.yml)
+
 This branch demonstrates organizing a Laravel 13 application with the classic **3-Layer Architecture** inside `app/Src/`:
 
 1. **Presentation Layer** (`app/Src/Presentation`)

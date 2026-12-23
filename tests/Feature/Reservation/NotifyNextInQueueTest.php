@@ -72,11 +72,8 @@ class NotifyNextInQueueTest extends TestCase
         Reservation::factory()
             ->for($member)
             ->for($book)
-            ->create([
-                'status' => ReservationStatus::Notified,
-                'notified_at' => now(),
-                'expires_at' => now()->addHours(48),
-            ]);
+            ->notified()
+            ->create();
 
         app(NotifyNextInQueue::class)->handle($book->id);
 

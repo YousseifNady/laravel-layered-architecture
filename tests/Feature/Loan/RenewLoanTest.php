@@ -10,6 +10,7 @@ use App\Src\DataAccess\Models\Reservation;
 use App\Src\DataAccess\Models\User;
 use App\Src\Presentation\Http\Resources\Loan\LoanResource;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -67,9 +68,7 @@ class RenewLoanTest extends TestCase
     public function test_returns_422_when_the_loan_is_overdue(): void
     {
         $this->travelTo(Carbon::parse('2026-12-23 10:00:00'));
-        $loan = $this->createLoan([
-            'due_at' => now()->subSecond(),
-        ]);
+        $loan = $this->createLoan(factory: Loan::factory()->overdue());
 
         $this->postJson($this->renewalUrl($loan))->assertUnprocessable();
 
@@ -79,9 +78,7 @@ class RenewLoanTest extends TestCase
     public function test_returns_409_when_the_loan_has_already_been_returned(): void
     {
         $this->travelTo(Carbon::parse('2026-12-23 10:00:00'));
-        $loan = $this->createLoan([
-            'returned_at' => now()->subDay(),
-        ]);
+        $loan = $this->createLoan(factory: Loan::factory()->returned());
 
         $this->postJson($this->renewalUrl($loan))->assertConflict();
 
@@ -193,13 +190,18 @@ class RenewLoanTest extends TestCase
     /**
      * @param  array<string, mixed>  $attributes
      */
-    private function createLoan(array $attributes = [], ?User $user = null): Loan
-    {
+    private function createLoan(
+        array $attributes = [],
+        ?User $user = null,
+        ?Factory $factory = null
+    ): Loan {
         $user ??= $this->authenticateAsMember();
         $book = Book::factory()->create();
         $copy = Copy::factory()->for($book)->create();
 
-        return Loan::factory()
+        $factory ??= Loan::factory();
+
+        return $factory
             ->for($user)
             ->for($copy)
             ->create($attributes);

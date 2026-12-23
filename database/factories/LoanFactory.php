@@ -32,4 +32,20 @@ class LoanFactory extends Factory
             'renewals_count' => 0,
         ];
     }
+
+    public function returned(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'returned_at' => now(),
+        ]);
+    }
+
+    public function overdue(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'borrowed_at' => now()->subDays(15),
+            'due_at' => now()->subDay(),
+            'returned_at' => null,
+        ]);
+    }
 }

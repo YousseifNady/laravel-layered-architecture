@@ -4,12 +4,16 @@ namespace Tests\Feature\Reservation;
 
 use App\Src\Business\Actions\Reservation\ReserveBook;
 use App\Src\Business\Exceptions\User\UserNotFoundException;
+use App\Src\Business\Mail\Reservation\ReservedBookAvailable;
 use App\Src\DataAccess\Enums\Copy\CopyStatus;
 use App\Src\DataAccess\Enums\Reservation\ReservationStatus;
 use App\Src\DataAccess\Models\Book;
 use App\Src\DataAccess\Models\Copy;
+use App\Src\DataAccess\Models\Loan;
 use App\Src\DataAccess\Models\Reservation;
+use App\Src\DataAccess\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class ReserveBookTest extends TestCase
@@ -33,6 +37,42 @@ class ReserveBookTest extends TestCase
             'book_id' => $book->id,
             'status' => ReservationStatus::Waiting->value,
         ]);
+    }
+
+    public function test_notifies_the_waiting_member_by_mail_when_a_loaned_copy_is_returned(): void
+    {
+        Mail::fake();
+        $member = $this->authenticateAsMember();
+        $book = Book::factory()->create();
+        $copy = Copy::factory()->for($book)->loaned()->create();
+        $borrower = User::factory()->create();
+        $loan = Loan::factory()
+            ->for($borrower)
+            ->for($copy)
+            ->create(['due_at' => now()->addDay()]);
+
+        $this->postJson('/api/v1/reservations', [
+            'book_id' => $book->id,
+        ])->assertCreated();
+
+        $reservation = Reservation::query()
+            ->where('book_id', $book->id)
+            ->where('user_id', $member->id)
+            ->firstOrFail();
+
+        $this->authenticateAsLibrarian();
+
+        $this->postJson("/api/v1/loans/{$loan->id}/return")->assertOk();
+
+        $this->assertDatabaseHas('reservations', [
+            'id' => $reservation->id,
+            'status' => ReservationStatus::Notified->value,
+        ]);
+        $this->assertDatabaseHas('copies', [
+            'id' => $copy->id,
+            'status' => CopyStatus::OnHold->value,
+        ]);
+        Mail::assertQueued(ReservedBookAvailable::class, fn (ReservedBookAvailable $mail): bool => $mail->hasTo($member->email));
     }
 
     public function test_returns_409_when_a_copy_is_available(): void
