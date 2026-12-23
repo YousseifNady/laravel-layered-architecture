@@ -36,18 +36,9 @@ class NotifyNextInQueue
             return $reservation;
         });
 
-        if ($reservation === null) {
-            return;
+        if ($reservation) {
+            $this->notifyReservationUser($reservation);
         }
-
-        $reservation->load(['user', 'book']);
-
-        Mail::to($reservation->user->email)->send(
-            new ReservedBookAvailable(
-                bookTitle: $reservation->book->title,
-                expiresAt: $reservation->expires_at->format('Y-m-d H:i')
-            )
-        );
     }
 
     private function releaseExcessOnHoldCopies(int $bookId): void
@@ -71,5 +62,17 @@ class NotifyNextInQueue
                 'status' => CopyStatus::Available,
             ]);
         }
+    }
+
+    private function notifyReservationUser(Reservation $reservation): void
+    {
+        $reservation->load(['user', 'book']);
+
+        Mail::to($reservation->user->email)->send(
+            new ReservedBookAvailable(
+                bookTitle: $reservation->book->title,
+                expiresAt: $reservation->expires_at->format('Y-m-d H:i')
+            )
+        );
     }
 }
