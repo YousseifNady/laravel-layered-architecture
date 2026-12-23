@@ -68,7 +68,7 @@ class NotifyNextInQueue
     {
         $reservation->load(['user', 'book']);
 
-        Mail::to($reservation->user->email)->send(
+        Mail::to($reservation->user->email)->queue(
             new ReservedBookAvailable(
                 bookTitle: $reservation->book->title,
                 expiresAt: $reservation->expires_at->format('Y-m-d H:i')

@@ -2,12 +2,17 @@
 
 namespace App\Src\Business\Mail\Reservation;
 
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
+use Illuminate\Queue\SerializesModels;
 
-class ReservedBookAvailable extends Mailable
+class ReservedBookAvailable extends Mailable implements ShouldQueue
 {
+    use Queueable, SerializesModels;
+
     public function __construct(
         private string $bookTitle,
         private string $expiresAt

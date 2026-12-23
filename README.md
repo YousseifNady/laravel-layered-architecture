@@ -251,6 +251,18 @@ These simple reads still require a Form Request, an Action, a controller method,
 
 ---
 
+## Background Jobs, Scheduler, and Console
+
+`RemindOverdueLoans` selects active loans whose `due_at` is before the current time, processes them in chunks of 10, and queues one `OverdueLoanReminder` per loan. `SendOverdueReminders` and the `library:remind-overdue` Artisan command are thin entry points that invoke this Action.
+
+There is no `reminded_at` column. Re-running the command or running it on another day can send another reminder for the same overdue loan; this duplicate behavior is accepted for this branch. The reminder job is scheduled daily at 02:00 UTC.
+
+The `ExpireReservations` Action processes `notified` reservations whose `expires_at` has passed in chunks of 10, marks them `expired`, and advances the queue through `NotifyNextInQueue`. If there is no waiting member, that Action releases excess `on_hold` copies. The expiration job is scheduled hourly in UTC.
+
+Both schedule entries use the application's configured timezone, currently UTC. Reminder and reservation-available emails are queued so delivery failures are handled independently by the queue worker.
+
+---
+
 ## Authentication and Authorization
 
 Sanctum protects the library routes. Members register and log in through `POST /api/v1/auth/register` and `POST /api/v1/auth/login`; `POST /api/v1/auth/logout` revokes the current token. The login route is throttled, and invalid email/password combinations return the same `401` message. Registration always assigns the `member` role in the Action; the role is never accepted from the request.

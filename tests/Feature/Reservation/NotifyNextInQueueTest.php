@@ -52,7 +52,7 @@ class NotifyNextInQueueTest extends TestCase
             '2026-12-24 10:00:00',
             $oldestReservation->fresh()->expires_at->format('Y-m-d H:i:s')
         );
-        Mail::assertSent(ReservedBookAvailable::class, function (ReservedBookAvailable $mail) use ($oldestMember, $book): bool {
+        Mail::assertQueued(ReservedBookAvailable::class, function (ReservedBookAvailable $mail) use ($oldestMember, $book): bool {
             $mail->assertSeeInHtml($book->title);
             $mail->assertSeeInHtml('2026-12-24 10:00');
 
@@ -94,6 +94,6 @@ class NotifyNextInQueueTest extends TestCase
                 ->where('status', CopyStatus::Available)
                 ->count()
         );
-        Mail::assertNothingSent();
+        Mail::assertNothingQueued();
     }
 }

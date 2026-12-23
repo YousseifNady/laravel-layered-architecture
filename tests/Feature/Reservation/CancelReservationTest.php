@@ -57,7 +57,7 @@ class CancelReservationTest extends TestCase
             'id' => $copy->id,
             'status' => CopyStatus::OnHold->value,
         ]);
-        Mail::assertSent(ReservedBookAvailable::class, $nextMember->email);
+        Mail::assertQueued(ReservedBookAvailable::class, $nextMember->email);
     }
 
     public function test_cancelling_a_notified_reservation_releases_only_excess_on_hold_copies(): void

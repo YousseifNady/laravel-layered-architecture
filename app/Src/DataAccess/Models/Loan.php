@@ -54,4 +54,9 @@ class Loan extends Model
     {
         return $query->whereNull('returned_at');
     }
+
+    public function scopeOverdue(Builder $query): Builder
+    {
+        return $query->active()->where('due_at', '<', now());
+    }
 }
