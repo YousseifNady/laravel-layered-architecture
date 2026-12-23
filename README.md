@@ -27,7 +27,7 @@ A **Member** (`User`) borrows a **Copy** of a **Book**, and can **Reserve** a bo
 | `Reservation` | the waiting queue for a book |
 | `User` | members and librarians |
 
-Business rules the code will implement:
+Implemented business rules:
 
 1. A member can have at most 3 active loans.
 2. A member with unpaid fines above a threshold cannot borrow.
@@ -49,33 +49,123 @@ app/
 │   └── PolicyServiceProvider.php
 └── Src/
     ├── Presentation/
-    │   ├── Console/<Domain>/
-    │   ├── Exceptions/<Domain>/
+    │   ├── Console/Loan/RemindOverdue.php
+    │   ├── Exceptions/Common/BusinessExceptionRenderer.php
     │   └── Http/
     │       ├── Controllers/
-    │       │   ├── Controller.php        # base controller
-    │       │   └── <Domain>/
-    │       └── Requests/<Domain>/
+    │       │   ├── Controller.php
+    │       │   ├── Book/BookController.php
+    │       │   ├── Copy/CopyController.php
+    │       │   ├── Fine/FineController.php
+    │       │   ├── Loan/LoanController.php
+    │       │   ├── Reservation/ReservationController.php
+    │       │   └── User/AuthController.php
+    │       ├── Requests/
+    │       │   ├── Book/StoreBookRequest.php
+    │       │   ├── Concerns/HasPaginationInputs.php
+    │       │   ├── Copy/StoreCopyRequest.php
+    │       │   ├── Fine/IndexFinesRequest.php
+    │       │   ├── Loan/IndexLoansRequest.php
+    │       │   ├── Loan/StoreLoanRequest.php
+    │       │   ├── Reservation/IndexBookReservationsRequest.php
+    │       │   ├── Reservation/ReserveBookRequest.php
+    │       │   ├── User/LoginUserRequest.php
+    │       │   └── User/RegisterMemberRequest.php
+    │       ├── Resources/
+    │       │   ├── Fine/FineResource.php
+    │       │   ├── Loan/LoanResource.php
+    │       │   └── Reservation/ReservationResource.php
+    │       └── Responses/ApiResponse.php
     ├── Business/
-    │   ├── Actions/<Domain>/
-    │   ├── Events/<Domain>/
-    │   ├── Exceptions/<Domain>/
-    │   ├── Jobs/<Domain>/
-    │   ├── Listeners/<Domain>/
-    │   ├── Mail/<Domain>/
-    │   └── Policies/<Domain>/
+    │   ├── Actions/
+    │   │   ├── Book/AddBook.php
+    │   │   ├── Concerns/PaginatesResults.php
+    │   │   ├── Copy/AddCopy.php
+    │   │   ├── Fine/PaginateFines.php
+    │   │   ├── Fine/PayFine.php
+    │   │   ├── Loan/AddLoan.php
+    │   │   ├── Loan/PaginateLoans.php
+    │   │   ├── Loan/RemindOverdueLoans.php
+    │   │   ├── Loan/RenewLoan.php
+    │   │   ├── Loan/ReturnCopy.php
+    │   │   ├── Reservation/CancelReservation.php
+    │   │   ├── Reservation/ExpireReservations.php
+    │   │   ├── Reservation/NotifyNextInQueue.php
+    │   │   ├── Reservation/PaginateBookReservations.php
+    │   │   ├── Reservation/ReserveBook.php
+    │   │   ├── User/LoginUser.php
+    │   │   ├── User/LogoutUser.php
+    │   │   └── User/RegisterMember.php
+    │   ├── Events/Loan/BookReturned.php
+    │   ├── Exceptions/
+    │   │   ├── Base/
+    │   │   │   ├── AuthenticationFailedException.php
+    │   │   │   ├── BusinessException.php
+    │   │   │   ├── BusinessRuleViolationException.php
+    │   │   │   ├── InvalidStateTransitionException.php
+    │   │   │   └── ResourceNotFoundException.php
+    │   │   ├── Book/
+    │   │   │   ├── BookAlreadyExistsException.php
+    │   │   │   ├── BookNotFoundException.php
+    │   │   │   └── BookReservedByOthersException.php
+    │   │   ├── Copy/
+    │   │   │   ├── CopyAlreadyExistsException.php
+    │   │   │   ├── CopyNotAvailableException.php
+    │   │   │   └── CopyNotFoundException.php
+    │   │   ├── Fine/
+    │   │   │   ├── FineAlreadyPaidException.php
+    │   │   │   ├── FineNotFoundException.php
+    │   │   │   └── UnpaidFineExceededException.php
+    │   │   ├── Loan/
+    │   │   │   ├── BorrowPeriodExceededException.php
+    │   │   │   ├── BorrowTimeNotBeforeDueTImeException.php
+    │   │   │   ├── InvalidBorrowTimeFormatException.php
+    │   │   │   ├── InvalidDueTimeFormatException.php
+    │   │   │   ├── LoanAlreadyReturnedException.php
+    │   │   │   ├── LoanLimitExceededException.php
+    │   │   │   ├── LoanNotFoundException.php
+    │   │   │   ├── LoanOverDueException.php
+    │   │   │   └── RenewalLimitReachedException.php
+    │   │   ├── Reservation/
+    │   │   │   ├── AlreadyReservedException.php
+    │   │   │   ├── BookHasAvailableCopyException.php
+    │   │   │   ├── ReservationNotCancellableException.php
+    │   │   │   └── ReservationNotFoundException.php
+    │   │   └── User/
+    │   │       ├── InvalidCredentialsException.php
+    │   │       └── UserNotFoundException.php
+    │   ├── Jobs/
+    │   │   ├── Loan/SendOverdueReminders.php
+    │   │   └── Reservation/ExpireReservations.php
+    │   ├── Listeners/Reservation/NotifyNextReservation.php
+    │   ├── Mail/
+    │   │   ├── Loan/OverdueLoanReminder.php
+    │   │   └── Reservation/ReservedBookAvailable.php
+    │   └── Policies/
+    │       ├── Book/BookPolicy.php
+    │       ├── Copy/CopyPolicy.php
+    │       ├── Fine/FinePolicy.php
+    │       ├── Loan/LoanPolicy.php
+    │       └── Reservation/ReservationPolicy.php
     └── DataAccess/
         ├── Enums/
         │   ├── Concerns/HasValues.php
-        │   └── <Domain>/
-        └── Models/                       # flat
+        │   ├── Copy/CopyStatus.php
+        │   ├── Loan/LoanStatus.php
+        │   ├── Reservation/ReservationStatus.php
+        │   └── User/UserRole.php
+        └── Models/
+            ├── Book.php
+            ├── Copy.php
+            ├── Fine.php
+            ├── Loan.php
+            ├── Reservation.php
+            └── User.php
 ```
-
-`<Domain>` is one of `Book`, `Copy`, `Fine`, `Loan`, `Reservation`, `User`.
 
 **One rule for the whole tree:** everything is grouped by domain, except `Models`, which stays flat. Every domain is named after a model, which is what lets factories and policies be resolved by naming convention.
 
-**Empty folders are intentional.** Every domain folder exists (kept in git with a `.gitkeep`) even when it has no class yet. The folder layout is the subject of this repository, so it is shown in full from the start. `Providers/` is framework wiring, not a layer.
+The tree lists the PHP files currently present; empty `.gitkeep` directories are omitted. `Providers/` is framework wiring, not a layer.
 
 ---
 
@@ -107,6 +197,44 @@ Responsible for persistence and retrieval:
 
 - **Models**: Eloquent models with relations, casts, and scopes only. No business rules.
 - **Enums**: Backed enums used by the models' casts. They live here, in the lowest layer, so the Models (DataAccess) never depend on the Business layer, while Business, Presentation, factories, and requests can all use them.
+
+---
+
+## Business Rules: Implementation and Exceptions
+
+| # | Rule | Enforcing Action(s) | Business exception / outcome |
+| --- | --- | --- | --- |
+| 1 | At most three active loans per member | [`AddLoan`](./app/Src/Business/Actions/Loan/AddLoan.php) | `LoanLimitExceededException` → `422` |
+| 2 | Block borrowing when unpaid fines exceed the configured limit | [`AddLoan`](./app/Src/Business/Actions/Loan/AddLoan.php) | `UnpaidFineExceededException` → `422` |
+| 3 | A borrowed or otherwise unavailable copy cannot be loaned again | [`AddLoan`](./app/Src/Business/Actions/Loan/AddLoan.php), [`ReturnCopy`](./app/Src/Business/Actions/Loan/ReturnCopy.php) | `CopyNotAvailableException` → `409`; return updates the copy to `available` or `on_hold` |
+| 4 | Borrow no longer than 14 days; renew at most twice, only when eligible | [`AddLoan`](./app/Src/Business/Actions/Loan/AddLoan.php), [`RenewLoan`](./app/Src/Business/Actions/Loan/RenewLoan.php) | `InvalidBorrowTimeFormatException`, `InvalidDueTimeFormatException`, `BorrowTimeNotBeforeDueTImeException`, `BorrowPeriodExceededException`, `LoanNotFoundException`, `LoanAlreadyReturnedException`, `LoanOverDueException`, `RenewalLimitReachedException`, `BookReservedByOthersException` |
+| 5 | Charge one daily fine per late day (including a partial day), capped at book price | [`ReturnCopy`](./app/Src/Business/Actions/Loan/ReturnCopy.php) | Creates an unpaid `Fine`; returns on time create no fine |
+| 6 | Queue reservations; returning a copy notifies the next eligible member for 48 hours | [`ReserveBook`](./app/Src/Business/Actions/Reservation/ReserveBook.php), [`ReturnCopy`](./app/Src/Business/Actions/Loan/ReturnCopy.php), [`NotifyNextInQueue`](./app/Src/Business/Actions/Reservation/NotifyNextInQueue.php), [`CancelReservation`](./app/Src/Business/Actions/Reservation/CancelReservation.php), [`ExpireReservations`](./app/Src/Business/Actions/Reservation/ExpireReservations.php) | `BookNotFoundException`, `BookHasAvailableCopyException`, `AlreadyReservedException`, `ReservationNotFoundException`, `ReservationNotCancellableException` |
+
+Business exceptions inherit from one of four domain roots: `AuthenticationFailedException` (`401`), `ResourceNotFoundException` (`404`), `InvalidStateTransitionException` (`409`), and `BusinessRuleViolationException` (`422`). The Presentation renderer maps these roots to HTTP status codes. Other `BusinessException` instances fall back to `400`. Business exceptions do not inherit HTTP exceptions.
+
+---
+
+## Library API Endpoint Map
+
+All library endpoints require Sanctum authentication. The registration and login endpoints are public; login is throttled to five attempts per minute. Members can see their own loans and fines; librarians can see all.
+
+| Method | Path | Allowed role | Action |
+| --- | --- | --- | --- |
+| `POST` | `/api/v1/auth/register` | Public; always creates a member | `RegisterMember` |
+| `POST` | `/api/v1/auth/login` | Public; throttled | `LoginUser` |
+| `POST` | `/api/v1/auth/logout` | Authenticated member or librarian | `LogoutUser` |
+| `POST` | `/api/v1/books` | Librarian | `AddBook` |
+| `GET` | `/api/v1/books/{bookId}/reservations` | Member or librarian | `PaginateBookReservations` |
+| `POST` | `/api/v1/copies` | Librarian | `AddCopy` |
+| `GET` | `/api/v1/loans` | Member (own); librarian (all) | `PaginateLoans` |
+| `POST` | `/api/v1/loans` | Librarian | `AddLoan` |
+| `POST` | `/api/v1/loans/{loanId}/return` | Librarian | `ReturnCopy` |
+| `POST` | `/api/v1/loans/{loanId}/renew` | Loan owner or librarian | `RenewLoan` |
+| `GET` | `/api/v1/fines` | Member (own); librarian (all) | `PaginateFines` |
+| `POST` | `/api/v1/fines/{fineId}/pay` | Librarian | `PayFine` |
+| `POST` | `/api/v1/reservations` | Member or librarian | `ReserveBook` |
+| `POST` | `/api/v1/reservations/{reservationId}/cancel` | Reservation owner or librarian | `CancelReservation` |
 
 ---
 
@@ -142,6 +270,21 @@ Controllers obtain validated input once, then map its fields to named Action arg
 
 ---
 
+## Decision Record
+
+1. **Actions have verb-first names without an `Action` suffix** (`AddLoan`, `ReturnCopy`). Every Action exposes `handle()`.
+2. **Business classes are grouped by domain.** When an operation touches several domains, place it with the domain whose state it changes first. Eloquent `Models` are the exception: they stay flat for Laravel conventions.
+3. **Persisted enums belong to DataAccess.** Database status and role columns remain strings; Eloquent casts map them to backed enums. Migrations do not depend on enum classes.
+4. **Business exceptions use four typed roots.** Presentation maps those roots to HTTP responses; Business exceptions never extend HTTP exceptions.
+5. **Policies belong to Business and are grouped by domain.** Controllers pass record IDs to Gate abilities rather than importing DataAccess models; the Policy performs the lookup.
+6. **Form Requests own transport validation.** Controllers pass only validated values as named Action arguments. Actions may convert validated strings to domain enums.
+7. **Transactions and row locks live in Actions.** An operation that updates related records keeps its atomic database work together; events that notify other workflows are dispatched after commit.
+8. **Models stay anemic.** Relationships, casts, fillable attributes, and query scopes belong there; business invariants stay in Actions. No model observers or `#[UsePolicy]`.
+9. **Reservations belong to a book, not a copy.** Copies of one book are interchangeable, so a reservation has no `copy_id`; held-copy allocation is based on counts.
+10. **Money is integer-valued, and background Jobs implement `ShouldQueue`.** The API prefix remains `/api/v1`.
+
+---
+
 ## Borrowing a Copy
 
 The borrowing use case is implemented in the Business layer. The Action owns the business operation; the Controller only coordinates the request and response.
@@ -162,13 +305,9 @@ Money is stored as integers in the application's smallest currency unit. The unp
 
 ### Validation order
 
-The borrowing Action checks rules in this order:
+`AddLoan` validates and parses the supplied dates and checks the maximum borrowing period before opening the transaction. Inside the transaction it then checks, in order: copy existence, borrower existence, whether an `on_hold` copy has a current reservation for that borrower, the active-loan limit, and the total unpaid-fine limit. It creates the loan and marks the copy `loaned` only after all checks pass.
 
-1. The requested copy exists. Otherwise, throw `CopyNotFoundException` (`404`).
-2. The copy is available. Otherwise, throw `CopyNotAvailableException` (`409`).
-3. The member has fewer than the configured maximum active loans. If the member already has 3 active loans, the next borrowing attempt is rejected with `LoanLimitExceededException` (`422`).
-4. The member's total unpaid fines do not exceed the configured threshold. Otherwise, throw `UnpaidFineExceededException` (`422`).
-5. The borrowing period does not exceed the configured maximum.
+The matching exceptions are `InvalidBorrowTimeFormatException`, `InvalidDueTimeFormatException`, `BorrowTimeNotBeforeDueTImeException`, `BorrowPeriodExceededException`, `CopyNotFoundException`, `UserNotFoundException`, `CopyNotAvailableException`, `LoanLimitExceededException`, and `UnpaidFineExceededException`.
 
 The order is deliberate: if more than one rule is violated, the first failing check determines the exception returned to the client.
 
@@ -184,6 +323,7 @@ Business exceptions remain independent of HTTP. The Presentation layer maps thei
 
 | Business exception type | HTTP status |
 | --- | ---: |
+| `AuthenticationFailedException` | `401 Unauthorized` |
 | `ResourceNotFoundException` | `404 Not Found` |
 | `InvalidStateTransitionException` | `409 Conflict` |
 | `BusinessRuleViolationException` | `422 Unprocessable Content` |
@@ -191,9 +331,7 @@ Business exceptions remain independent of HTTP. The Presentation layer maps thei
 
 Validation errors are a separate Presentation concern. Laravel's `ValidationException` is not a `BusinessException`; for API requests, register a dedicated exception renderer that returns the same `ApiResponse::error()` envelope with status `422` and the validation errors in its `errors` field. `shouldRenderJsonWhen()` only selects JSON rendering; it does not by itself normalize Laravel's default validation response envelope.
 
-### Current implementation note
-
-This section documents the intended borrowing contract. Keep it aligned with the Action, route, and exception classes as the implementation evolves. In particular, the copy lock, availability conflict, active-loan threshold (`>=` before creating the next loan), and validation-error renderer must exist in code before considering the use case complete.
+The API currently has no `user_id` input on `POST /api/v1/loans`; the authenticated librarian is the user recorded as the borrower. This is an observable limitation of the current endpoint, not an implied ability to create a loan on behalf of an arbitrary member.
 
 ---
 
@@ -208,10 +346,10 @@ invariant can leave copies held for nobody or let a non-owner borrow a held copy
 The notification hold duration is configured by `library.reservation_hold_hours`
 and defaults to 48 hours.
 
-The invariant is maintained across four Actions: `ReturnCopy`,
-`NotifyNextInQueue`, `BorrowBook` (`AddLoan` in this branch), and
-`CancelReservation`. Its rules are therefore distributed rather than owned in one
-place; the aggregate in the 4-layer architecture branch addresses that limitation.
+The invariant is maintained across `ReturnCopy`, `NotifyNextInQueue`, `AddLoan`,
+`CancelReservation`, and `ExpireReservations`. Its rules are therefore distributed
+rather than owned in one place; the aggregate in the 4-layer architecture branch
+addresses that limitation.
 The notification listener is queued, while the mailable is sent by the listener
 after its transaction completes.
 
@@ -304,14 +442,14 @@ Instead, pass the **fully qualified class name** (with backslashes, quoted). Gen
 | Type | Command |
 | --- | --- |
 | Model | `php artisan make:model "App\Src\DataAccess\Models\Book"` |
-| Enum | `php artisan make:enum "App\Src\DataAccess\Enums\Book\CopyStatus" --string` |
+| Enum | `php artisan make:enum "App\Src\DataAccess\Enums\Copy\CopyStatus" --string` |
 | Controller | `php artisan make:controller "App\Src\Presentation\Http\Controllers\Loan\LoanController"` |
-| Form Request | `php artisan make:request "App\Src\Presentation\Http\Requests\Loan\BorrowBookRequest"` |
-| Console command | `php artisan make:command "App\Src\Presentation\Console\Loan\MarkOverdueLoans"` |
-| Action | `php artisan make:class "App\Src\Business\Actions\Loan\BorrowBook"` |
+| Form Request | `php artisan make:request "App\Src\Presentation\Http\Requests\Loan\StoreLoanRequest"` |
+| Console command | `php artisan make:command "App\Src\Presentation\Console\Loan\RemindOverdue"` |
+| Action | `php artisan make:class "App\Src\Business\Actions\Loan\AddLoan"` |
 | Event | `php artisan make:event "App\Src\Business\Events\Loan\BookReturned"` |
 | Listener | `php artisan make:listener "App\Src\Business\Listeners\Reservation\NotifyNextReservation"` |
-| Exception | `php artisan make:exception "App\Src\Business\Exceptions\Loan\LoanLimitExceeded"` |
+| Exception | `php artisan make:exception "App\Src\Business\Exceptions\Loan\LoanLimitExceededException"` |
 | Job | `php artisan make:job "App\Src\Business\Jobs\Loan\SendOverdueReminders"` |
 | Mail | `php artisan make:mail "App\Src\Business\Mail\Reservation\ReservedBookAvailable"` |
 | Policy | `php artisan make:policy "App\Src\Business\Policies\Loan\LoanPolicy"` |
@@ -320,19 +458,58 @@ Note: `make:model --policy` generates the policy in the default location, so cre
 
 ---
 
-## Drawbacks & Trade-offs
+## What Hurt: Concrete Trade-offs
 
-Using this structure with Laravel has real costs:
+These are observed costs in this codebase, not hypothetical concerns:
 
-1. **Generators don't know the layout.** The commands above must be typed with full class names (or files created by hand / by the IDE).
-2. **Auto-discovery assumes defaults.** Commands, listeners, policies, and factories each needed explicit configuration (see the adaptations above). Anything new that relies on discovery has to be checked the same way.
-3. **It is unfamiliar.** Developers who know Laravel's default structure need this README to find their way, and the friction grows with team size.
-4. **Deep paths.** Grouping everything by domain makes namespaces longer, and a use case that touches several domains has to be filed under one of them (rule of thumb: the domain whose state it changes first).
-5. **No database-level enum constraint.** Because enums are the single source of truth and columns are plain strings, the database itself does not reject an invalid status. The enum cast and Form Request validation do.
-6. **Nothing enforces the rules yet.** The dependency rules are conventions until automated architecture tests are added.
+- **Anemic Models spread invariants across Actions.** The models contain relationships, casts, and scopes, but loan state transitions are coordinated across [`AddLoan`](./app/Src/Business/Actions/Loan/AddLoan.php), [`ReturnCopy`](./app/Src/Business/Actions/Loan/ReturnCopy.php), and [`RenewLoan`](./app/Src/Business/Actions/Loan/RenewLoan.php). The reservation/held-copy invariant spans even more operations; no single object owns it.
+- **Actions call other Actions.** [`CancelReservation`](./app/Src/Business/Actions/Reservation/CancelReservation.php) calls [`NotifyNextInQueue`](./app/Src/Business/Actions/Reservation/NotifyNextInQueue.php) after cancelling a notified reservation. [`ExpireReservations`](./app/Src/Business/Actions/Reservation/ExpireReservations.php) also advances that queue. This makes reuse convenient, but business workflows become coupled to one another.
+- **Strict layer boundaries cost an extra lookup.** [`LoanController`](./app/Src/Presentation/Http/Controllers/Loan/LoanController.php) authorizes renewal with a loan ID instead of a Model. [`LoanPolicy`](./app/Src/Business/Policies/Loan/LoanPolicy.php) then queries that ID to decide ownership, and the Action loads the loan again to perform the renewal.
+- **Simple reads require ceremony.** `GET /api/v1/loans` passes through `IndexLoansRequest`, `LoanController`, [`PaginateLoans`](./app/Src/Business/Actions/Loan/PaginateLoans.php), `LoanResource`, and `ApiResponse`. The boundary is clear, but each small read still needs validation, wiring, serialization, and tests.
+- **Business is coupled to Eloquent and the database.** Actions use Eloquent queries, `DB::transaction()`, and `lockForUpdate()` directly. Replacing the persistence engine would change Business code; the current layers do not isolate that dependency.
+- **Mail and queue APIs live in Business.** [`NotifyNextInQueue`](./app/Src/Business/Actions/Reservation/NotifyNextInQueue.php) and [`RemindOverdueLoans`](./app/Src/Business/Actions/Loan/RemindOverdueLoans.php) use Laravel's `Mail` facade and queue mailables. Jobs and listeners are also inside Business, so this layer is independent of HTTP, not independent of Laravel.
+- **Overdue logic is repeated.** [`Loan::scopeOverdue()`](./app/Src/DataAccess/Models/Loan.php), [`RenewLoan`](./app/Src/Business/Actions/Loan/RenewLoan.php), and [`ReturnCopy`](./app/Src/Business/Actions/Loan/ReturnCopy.php) each interpret the due time for a different operation. A change to overdue semantics must keep those paths aligned.
+- **SQLite cannot prove the lock behavior.** The automated suite uses in-memory SQLite, where `lockForUpdate()` is ignored. The row locks and transaction boundaries are present, but race-condition guarantees need integration tests against MySQL or PostgreSQL.
+- **The loan endpoint cannot choose a member.** `POST /api/v1/loans` is librarian-only and does not accept a borrower ID; the authenticated librarian is recorded as the borrower. This is a real limitation until the API supports lending on behalf of a member.
+- **The custom layout adds Laravel friction.** Generators need fully qualified class names, and command/listener/policy/factory discovery needed explicit wiring. Domain folders also make paths longer, while plain string columns mean the database has no enum constraint.
 
-**Verdict:** these are real drawbacks of this layout with Laravel, but they do not rule it out, especially for small projects. The cost of these problems is still lower than the cost of letting presentation, business rules, and persistence blur into each other.
+The dependency contracts are now guarded by architecture tests, and business behavior is covered through HTTP feature tests. Those tests protect the chosen boundaries; they do not remove the coupling and operational trade-offs above.
 
+---
+
+## Run Locally
+
+Requirements: PHP 8.3 or newer, Composer, and the PHP SQLite extension. The example environment uses SQLite, a database queue, and the log mailer.
+
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+php artisan migrate --seed
+```
+
+Run the API server in one terminal. Run the queue worker and scheduler in separate terminals so queued mail and scheduled jobs are processed:
+
+```bash
+php artisan serve
+php artisan queue:work
+php artisan schedule:work
+```
+
+Inspect registered routes, event listeners, and scheduled tasks with `php artisan route:list`, `php artisan event:list`, and `php artisan schedule:list`. Run the full PHPUnit suite with `php artisan test`; run the formatter with `vendor/bin/pint --dirty --format agent`. The GitHub Actions workflow runs the test suite on pushes and pull requests.
+
+---
+
+## Next Branch
+
+The planned [`4-layer-architecture` branch](https://github.com/YousseifNady/laravel-layered-architecture/tree/4-layer-architecture) is not created yet. When it is, start it from the `v1-3-layers` tag—not from `main`—so the architectural change is isolated:
+
+```bash
+git checkout -b 4-layer-architecture v1-3-layers
+git diff v1-3-layers..4-layer-architecture
+```
+
+---
 ---
 
 ## AI Assistance
