@@ -18,12 +18,13 @@ Contains business rules and application use cases, completely independent of HTT
 - **Flat** (no domain subfolders):
   - `app/Src/Business/Jobs/` — Queued background tasks that delegate to Actions (e.g., `SendOverdueReminders`).
   - `app/Src/Business/Mail/` — Mailable classes (e.g., `ReservedBookAvailable`).
-  - `app/Src/Business/Policies/` — Authorization policies (e.g., `LoanPolicy`, `ReservationPolicy`). Must remain flat to match `Gate::guessPolicyNamesUsing` in `app/Providers/AppServiceProvider.php`.
+- **Grouped by domain**:
+  - `app/Src/Business/Policies/<Domain>/` — Authorization policies (e.g., `Loan/LoanPolicy`, `Reservation/ReservationPolicy`).
 
 ### 2. DataAccess Layer (`App\Src\DataAccess`)
 Responsible solely for persistence and retrieval:
 - **Flat**:
-  - `app/Src/DataAccess/Models/` — Eloquent models (e.g., `Book`, `Copy`, `Loan`, `Fine`, `Reservation`, `User`). Must remain flat to match `Factory::guessFactoryNamesUsing` and `Gate::guessPolicyNamesUsing` in `app/Providers/AppServiceProvider.php`.
+  - `app/Src/DataAccess/Models/` — Eloquent models (e.g., `Book`, `Copy`, `Loan`, `Fine`, `Reservation`, `User`). Must remain flat to match `Factory::guessFactoryNamesUsing`.
 
 ### 3. Presentation Layer (`App\Src\Presentation`)
 Handles incoming HTTP/CLI requests, input validation, and response/exception rendering:
@@ -44,9 +45,9 @@ Presentation  ──▶  Business  ──▶  DataAccess
 - **Anemic models**: Models contain only relations, casts, and query scopes. Never put business rules in Models.
 - **No upward dependencies**:
   - Do NOT use Eloquent Observers or model events (DataAccess must never trigger Business logic).
-  - Do NOT use the `#[UsePolicy]` attribute on Models (that would reference Business from DataAccess); policy resolution is configured in `AppServiceProvider`.
+  - Do NOT use the `#[UsePolicy]` attribute on Models (that would reference Business from DataAccess); policy resolution is configured in `PolicyServiceProvider`.
 - **HTTP isolation**: Business classes (`Actions`, `Events`, `Listeners`, `Exceptions`, `Jobs`, `Mail`, `Policies`) must NOT import `Illuminate\Http\Request`, `ValidationException`, or HTTP response helpers.
-- **Authorization**: Controllers call `$this->authorize(...)` (or `Gate`) using Policies from `Business/Policies`.
+- **Authorization**: Controllers authorize named abilities with `Gate::authorize(...)`. `PolicyServiceProvider` defines the abilities and resolves the domain-grouped Policies. When a policy needs a target record ID, it queries that record itself; Presentation never imports DataAccess Models.
 
 ## Controller Request-to-Action Mapping
 
@@ -70,6 +71,6 @@ Never run bare `php artisan make:*` commands (they target Laravel's default `app
 - Exception: `php artisan make:exception "App\Src\Business\Exceptions\Loan\LoanLimitExceeded" --no-interaction`
 - Job: `php artisan make:job "App\Src\Business\Jobs\SendOverdueReminders" --no-interaction`
 - Mail: `php artisan make:mail "App\Src\Business\Mail\ReservedBookAvailable" --no-interaction`
-- Policy: `php artisan make:policy "App\Src\Business\Policies\LoanPolicy" --no-interaction`
+- Policy: `php artisan make:policy "App\Src\Business\Policies\Loan\LoanPolicy" --no-interaction`
 
 Do NOT use `make:model --policy` (it puts the policy in `app/Policies`).

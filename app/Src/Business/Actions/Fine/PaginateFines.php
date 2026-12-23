@@ -12,11 +12,12 @@ class PaginateFines
     use PaginatesResults;
 
     public function handle(
+        ?int $userId,
         ?bool $paid = null,
         ?int $perPage = null,
         ?int $page = null
     ): LengthAwarePaginator {
-        $query = $this->finesQuery();
+        $query = $this->finesQuery($userId);
         $this->applyPaidFilter($query, $paid);
 
         return $this->paginateQuery(
@@ -27,9 +28,10 @@ class PaginateFines
         );
     }
 
-    private function finesQuery(): Builder
+    private function finesQuery(?int $userId): Builder
     {
         return Fine::query()
+            ->when($userId !== null, fn (Builder $query): Builder => $query->where('user_id', $userId))
             ->orderByDesc('created_at')
             ->orderByDesc('id');
     }

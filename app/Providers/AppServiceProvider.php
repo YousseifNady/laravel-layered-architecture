@@ -2,10 +2,9 @@
 
 namespace App\Providers;
 
-use Illuminate\Support\ServiceProvider;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -29,11 +28,7 @@ class AppServiceProvider extends ServiceProvider
         Model::preventAccessingMissingAttributes($shouldBeStrict);
 
         Factory::guessFactoryNamesUsing(
-            fn(string $model) => 'Database\\Factories\\' . class_basename($model) . 'Factory'
-        );
-
-        Gate::guessPolicyNamesUsing(
-            fn(string $model) => 'App\\Src\\Business\\Policies\\' . class_basename($model) . '\\' . class_basename($model) . 'Policy'
+            fn (string $model) => 'Database\\Factories\\'.class_basename($model).'Factory'
         );
     }
 }

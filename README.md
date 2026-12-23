@@ -43,7 +43,8 @@ Money is stored as integers (minor currency unit), never floats.
 ```text
 app/
 ├── Providers/
-│   └── AppServiceProvider.php
+│   ├── AppServiceProvider.php
+│   └── PolicyServiceProvider.php
 └── Src/
     ├── Presentation/
     │   ├── Console/<Domain>/
@@ -96,7 +97,7 @@ Contains the application's business rules, independent of HTTP details:
 - **Exceptions**: Business-specific exceptions. They know nothing about HTTP.
 - **Jobs**: Queued background tasks. They call Actions instead of duplicating logic.
 - **Mail**: Mailable classes.
-- **Policies**: Authorization rules.
+- **Policies**: Authorization rules, grouped by domain.
 
 ### 3. DataAccess Layer (`App\Src\DataAccess`)
 
@@ -117,7 +118,7 @@ The layers are **strict**:
 
 - A Controller never touches a Model. Even simple reads go through an Action.
 - Models stay anemic by design. Rules live in Actions.
-- Policies are called from Controllers (`authorize`).
+- Controllers authorize named Gates; their policies may query target records without importing Models into Presentation.
 - Observers and model events are **not used**: they would make DataAccess trigger Business logic (an upward dependency).
 - `#[UsePolicy]` is **not used** on Models, for the same reason.
 - Business exceptions are mapped to HTTP responses in `Presentation/Exceptions`. `ValidationException` and Form Requests belong to Presentation.
@@ -188,10 +189,6 @@ Business exceptions remain independent of HTTP. The Presentation layer maps thei
 
 Validation errors are a separate Presentation concern. Laravel's `ValidationException` is not a `BusinessException`; for API requests, register a dedicated exception renderer that returns the same `ApiResponse::error()` envelope with status `422` and the validation errors in its `errors` field. `shouldRenderJsonWhen()` only selects JSON rendering; it does not by itself normalize Laravel's default validation response envelope.
 
-### Temporary member identity
-
-Authentication and authorization are not part of this stage. The Action currently uses a seeded member as a temporary stand-in. When authentication and the Loan Policy are introduced, the member identity should come from the authenticated user rather than from request input or a hard-coded/seeder-dependent lookup.
-
 ### Current implementation note
 
 This section documents the intended borrowing contract. Keep it aligned with the Action, route, and exception classes as the implementation evolves. In particular, the copy lock, availability conflict, active-loan threshold (`>=` before creating the next loan), and validation-error renderer must exist in code before considering the use case complete.
@@ -254,6 +251,18 @@ These simple reads still require a Form Request, an Action, a controller method,
 
 ---
 
+## Authentication and Authorization
+
+Sanctum protects the library routes. Members register and log in through `POST /api/v1/auth/register` and `POST /api/v1/auth/login`; `POST /api/v1/auth/logout` revokes the current token. The login route is throttled, and invalid email/password combinations return the same `401` message. Registration always assigns the `member` role in the Action; the role is never accepted from the request.
+
+Controllers get the actor ID from the authenticated request and do not accept `user_id` as request input. Named Gate abilities are defined in `PolicyServiceProvider`, which delegates to domain-grouped Policies. The Controller passes record IDs to abilities rather than importing a DataAccess Model. For example, renewal authorizes with `Gate::authorize('loans.renew', [$loanId])` instead of passing `Loan::class`; this preserves the strict Presentation boundary. The Policy looks up the loan itself, which costs an additional query. This trade-off is intentional.
+
+Policies use `denyAsNotFound()` when a member requests another member's loan or reservation, avoiding disclosure that the record exists. Named abilities are explicitly defined for now; dynamic registration is deferred.
+
+`UserSeeder`, invoked by `DatabaseSeeder`, creates `admin@example.com` and `member@example.com`, both with the password `password`. These known credentials are blocked from seeding in production and must only be used locally.
+
+---
+
 ## Laravel Framework Adaptations
 
 Because files were moved out of Laravel's default `app/Models`, `app/Http/Controllers`, `app/Console`, `app/Listeners`, and `app/Policies` directories, the following changes were needed for Laravel's conventions to keep working:
@@ -263,9 +272,11 @@ Because files were moved out of Laravel's default `app/Models`, `app/Http/Contro
 - **Command & Event Discovery** (`bootstrap/app.php`):
   - Registered `app/Src/Presentation/Console` via `withCommands([...])`.
   - Registered `app/Src/Business/Listeners` via `withEvents(discover: [...])` (discovers listeners recursively inside domain subfolders).
-- **Factory & Policy Resolution** (`app/Providers/AppServiceProvider.php`):
+- **Factory Resolution** (`app/Providers/AppServiceProvider.php`):
   - `Factory::guessFactoryNamesUsing(...)` resolves `Model::factory()` to `Database\Factories\*Factory`.
-  - `Gate::guessPolicyNamesUsing(...)` resolves the policy of a model to `App\Src\Business\Policies\<Model>\<Model>Policy` (for example `Loan` to `Policies\Loan\LoanPolicy`), so no policy needs explicit registration.
+- **Policy & Gate Resolution** (`app/Providers/PolicyServiceProvider.php`):
+  - `Gate::guessPolicyNamesUsing(...)` resolves domain-grouped policies such as `Loan` to `App\Src\Business\Policies\Loan\LoanPolicy`.
+  - Named Gate abilities delegate to the policies. This is intentionally explicit for now; dynamic ability registration is deferred.
 - **Strict Eloquent mode** (`AppServiceProvider::boot()`): `Model::preventLazyLoading()`, `Model::preventSilentlyDiscardingAttributes()` and `Model::preventAccessingMissingAttributes()` are enabled outside production. N+1 queries, mass-assigning a non-fillable attribute (such as `role`), and reading an attribute that was not loaded all throw instead of failing silently.
 
 ---
@@ -291,7 +302,7 @@ Instead, pass the **fully qualified class name** (with backslashes, quoted). Gen
 | Mail | `php artisan make:mail "App\Src\Business\Mail\Reservation\ReservedBookAvailable"` |
 | Policy | `php artisan make:policy "App\Src\Business\Policies\Loan\LoanPolicy"` |
 
-Note: `make:model --policy` generates the policy in the default location, so create policies with their own command.
+Note: `make:model --policy` generates the policy in the default location, so create policies with their own command and the domain-specific path.
 
 ---
 

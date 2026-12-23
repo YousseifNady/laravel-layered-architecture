@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Loan;
 
+use App\Src\Business\Actions\Loan\AddLoan;
+use App\Src\Business\Exceptions\User\UserNotFoundException;
 use App\Src\DataAccess\Enums\Copy\CopyStatus;
 use App\Src\DataAccess\Enums\Reservation\ReservationStatus;
 use App\Src\DataAccess\Models\Book;
@@ -18,7 +20,7 @@ class AddLoanTest extends TestCase
 
     public function test_borrows_an_available_copy(): void
     {
-        $user = User::factory()->create();
+        $user = $this->authenticateAsLibrarian();
         $book = Book::factory()->create();
         $copy = Copy::factory()->for($book)->create();
 
@@ -35,9 +37,35 @@ class AddLoanTest extends TestCase
         ]);
     }
 
+    public function test_returns_403_when_a_member_tries_to_create_a_loan(): void
+    {
+        $this->authenticateAsMember();
+        $book = Book::factory()->create();
+        $copy = Copy::factory()->for($book)->create();
+
+        $this->borrowCopy($copy)->assertForbidden();
+
+        $this->assertDatabaseCount('loans', 0);
+    }
+
+    public function test_throws_user_not_found_when_the_borrower_does_not_exist(): void
+    {
+        $book = Book::factory()->create();
+        $copy = Copy::factory()->for($book)->create();
+
+        $this->expectException(UserNotFoundException::class);
+
+        app(AddLoan::class)->handle(
+            userId: 999,
+            copyId: $copy->id,
+            borrowedAt: now()->toDateString(),
+            dueAt: now()->addDays(7)->toDateString()
+        );
+    }
+
     public function test_borrows_an_on_hold_copy_for_its_member_and_fulfills_the_reservation(): void
     {
-        $user = User::factory()->create();
+        $user = $this->authenticateAsLibrarian();
         $book = Book::factory()->create();
         $copy = Copy::factory()->for($book)->create([
             'status' => CopyStatus::OnHold,
@@ -66,7 +94,7 @@ class AddLoanTest extends TestCase
 
     public function test_returns_409_when_another_member_tries_to_borrow_an_on_hold_copy(): void
     {
-        User::factory()->create();
+        $this->authenticateAsLibrarian();
         $reservationOwner = User::factory()->create();
         $book = Book::factory()->create();
         $copy = Copy::factory()->for($book)->create([
@@ -92,7 +120,7 @@ class AddLoanTest extends TestCase
 
     public function test_returns_409_when_the_on_hold_reservation_has_expired(): void
     {
-        $user = User::factory()->create();
+        $user = $this->authenticateAsLibrarian();
         $book = Book::factory()->create();
         $copy = Copy::factory()->for($book)->create([
             'status' => CopyStatus::OnHold,

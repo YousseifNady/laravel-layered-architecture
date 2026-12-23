@@ -5,6 +5,7 @@ namespace App\Src\Business\Actions\Reservation;
 use App\Src\Business\Exceptions\Book\BookNotFoundException;
 use App\Src\Business\Exceptions\Reservation\AlreadyReservedException;
 use App\Src\Business\Exceptions\Reservation\BookHasAvailableCopyException;
+use App\Src\Business\Exceptions\User\UserNotFoundException;
 use App\Src\DataAccess\Enums\Copy\CopyStatus;
 use App\Src\DataAccess\Enums\Reservation\ReservationStatus;
 use App\Src\DataAccess\Models\Book;
@@ -15,13 +16,13 @@ use Illuminate\Support\Facades\DB;
 
 class ReserveBook
 {
-    public function handle(int $bookId): Reservation
+    public function handle(int $bookId, int $userId): Reservation
     {
-        return DB::transaction(function () use ($bookId) {
+        return DB::transaction(function () use ($bookId, $userId) {
             $this->assertBookExists($bookId);
             $this->assertBookHasNoAvailableCopy($bookId);
 
-            $user = $this->getUser();
+            $user = $this->findUser($userId);
             $this->assertUserDoseNotHaveWaitingOrNotifiedReservation($bookId, $user);
 
             $reservation = Reservation::create([
@@ -56,15 +57,17 @@ class ReserveBook
         }
     }
 
-    private function getUser(): User
+    private function findUser(int $userId): User
     {
-        /**
-         * Mocked because no auth
-         * 'user_id' => auth()->id()
-         */
-        return User::query()
+        $user = User::query()
             ->lockForUpdate()
-            ->first();
+            ->find($userId);
+
+        if (! $user) {
+            throw new UserNotFoundException;
+        }
+
+        return $user;
     }
 
     private function assertUserDoseNotHaveWaitingOrNotifiedReservation(int $bookId, User $user): void

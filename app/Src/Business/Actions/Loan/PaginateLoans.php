@@ -13,12 +13,13 @@ class PaginateLoans
     use PaginatesResults;
 
     public function handle(
+        ?int $userId,
         ?string $status = null,
         ?int $perPage = null,
         ?int $page = null
     ): LengthAwarePaginator {
         $loanStatus = $this->resolveLoanStatus($status);
-        $query = $this->loansQuery();
+        $query = $this->loansQuery($userId);
         $this->applyStatusFilter($query, $loanStatus);
 
         return $this->paginateQuery(
@@ -34,9 +35,10 @@ class PaginateLoans
         return $status === null ? null : LoanStatus::from($status);
     }
 
-    private function loansQuery(): Builder
+    private function loansQuery(?int $userId): Builder
     {
         return Loan::query()
+            ->when($userId !== null, fn (Builder $query): Builder => $query->where('user_id', $userId))
             ->with(['copy.book', 'fines'])
             ->orderByDesc('created_at')
             ->orderByDesc('id');

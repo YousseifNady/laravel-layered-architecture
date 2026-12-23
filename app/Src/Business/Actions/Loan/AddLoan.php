@@ -10,6 +10,7 @@ use App\Src\Business\Exceptions\Loan\BorrowTimeNotBeforeDueTImeException;
 use App\Src\Business\Exceptions\Loan\InvalidBorrowTimeFormatException;
 use App\Src\Business\Exceptions\Loan\InvalidDueTimeFormatException;
 use App\Src\Business\Exceptions\Loan\LoanLimitExceededException;
+use App\Src\Business\Exceptions\User\UserNotFoundException;
 use App\Src\DataAccess\Enums\Copy\CopyStatus;
 use App\Src\DataAccess\Enums\Reservation\ReservationStatus;
 use App\Src\DataAccess\Models\Copy;
@@ -23,6 +24,7 @@ use Illuminate\Support\Facades\DB;
 class AddLoan
 {
     public function handle(
+        int $userId,
         int $copyId,
         string $borrowedAt,
         string $dueAt
@@ -32,9 +34,9 @@ class AddLoan
             $dueAt
         );
 
-        DB::transaction(function () use ($copyId, $borrowedAt, $dueAt) {
+        DB::transaction(function () use ($userId, $copyId, $borrowedAt, $dueAt) {
             $copy = $this->findCopy($copyId);
-            $user = $this->getUser();
+            $user = $this->findUser($userId);
             $reservation = $this->findReservationForOnHoldCopy($copy, $user);
 
             $this->assertLoanLimitNotExceeded($user);
@@ -55,15 +57,17 @@ class AddLoan
         });
     }
 
-    private function getUser(): User
+    private function findUser(int $userId): User
     {
-        /**
-         * Mocked because no auth
-         * 'user_id' => auth()->id()
-         */
-        return User::query()
+        $user = User::query()
             ->lockForUpdate()
-            ->first();
+            ->find($userId);
+
+        if (! $user) {
+            throw new UserNotFoundException;
+        }
+
+        return $user;
     }
 
     private function findCopy(int $copyId): Copy

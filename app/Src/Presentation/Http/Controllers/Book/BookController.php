@@ -6,12 +6,16 @@ use App\Src\Business\Actions\Book\AddBook;
 use App\Src\Presentation\Http\Controllers\Controller;
 use App\Src\Presentation\Http\Requests\Book\StoreBookRequest;
 use App\Src\Presentation\Http\Responses\ApiResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Gate;
 
 class BookController extends Controller
 {
-    public function store(StoreBookRequest $request, AddBook $action)
+    public function store(StoreBookRequest $request, AddBook $action): JsonResponse
     {
+        Gate::authorize('books.create');
+
         $data = $request->validated();
 
         $action->handle(

@@ -90,7 +90,29 @@ class RenewLoanTest extends TestCase
 
     public function test_returns_404_when_the_loan_does_not_exist(): void
     {
+        $this->authenticateAsMember();
+
         $this->postJson('/api/v1/loans/999/renew')->assertNotFound();
+    }
+
+    public function test_librarian_can_renew_any_members_loan(): void
+    {
+        $librarian = $this->authenticateAsLibrarian();
+        $loanOwner = User::factory()->create();
+        $loan = $this->createLoan([], $loanOwner);
+
+        $this->postJson($this->renewalUrl($loan))->assertOk();
+
+        $this->assertSame(1, $loan->fresh()->renewals_count);
+        $this->assertNotSame($librarian->id, $loan->user_id);
+    }
+
+    public function test_member_gets_404_when_renewing_another_members_loan(): void
+    {
+        $this->authenticateAsMember();
+        $loan = $this->createLoan([], User::factory()->create());
+
+        $this->postJson($this->renewalUrl($loan))->assertNotFound();
     }
 
     #[DataProvider('otherMemberReservationStatuses')]
@@ -171,9 +193,9 @@ class RenewLoanTest extends TestCase
     /**
      * @param  array<string, mixed>  $attributes
      */
-    private function createLoan(array $attributes = []): Loan
+    private function createLoan(array $attributes = [], ?User $user = null): Loan
     {
-        $user = User::factory()->create();
+        $user ??= $this->authenticateAsMember();
         $book = Book::factory()->create();
         $copy = Copy::factory()->for($book)->create();
 

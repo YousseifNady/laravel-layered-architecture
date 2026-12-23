@@ -2,6 +2,7 @@
 
 namespace App\Src\Presentation\Exceptions\Common;
 
+use App\Src\Business\Exceptions\Base\AuthenticationFailedException;
 use App\Src\Business\Exceptions\Base\BusinessException;
 use App\Src\Business\Exceptions\Base\BusinessRuleViolationException;
 use App\Src\Business\Exceptions\Base\InvalidStateTransitionException;
@@ -22,6 +23,7 @@ class BusinessExceptionRenderer
     private function resolveStatusCode(BusinessException $exception): int
     {
         return match (true) {
+            $exception instanceof AuthenticationFailedException => 401,
             $exception instanceof ResourceNotFoundException => 404,
             $exception instanceof InvalidStateTransitionException => 409,
             $exception instanceof BusinessRuleViolationException => 422,

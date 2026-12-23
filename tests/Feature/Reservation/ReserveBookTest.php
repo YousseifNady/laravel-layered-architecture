@@ -2,12 +2,13 @@
 
 namespace Tests\Feature\Reservation;
 
+use App\Src\Business\Actions\Reservation\ReserveBook;
+use App\Src\Business\Exceptions\User\UserNotFoundException;
 use App\Src\DataAccess\Enums\Copy\CopyStatus;
 use App\Src\DataAccess\Enums\Reservation\ReservationStatus;
 use App\Src\DataAccess\Models\Book;
 use App\Src\DataAccess\Models\Copy;
 use App\Src\DataAccess\Models\Reservation;
-use App\Src\DataAccess\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -17,7 +18,7 @@ class ReserveBookTest extends TestCase
 
     public function test_creates_a_waiting_reservation_with_201_when_no_copy_is_available(): void
     {
-        $user = User::factory()->create();
+        $user = $this->authenticateAsMember();
         $book = Book::factory()->create();
 
         $response = $this->postJson('/api/v1/reservations', [
@@ -36,7 +37,7 @@ class ReserveBookTest extends TestCase
 
     public function test_returns_409_when_a_copy_is_available(): void
     {
-        User::factory()->create();
+        $this->authenticateAsMember();
         $book = Book::factory()->create();
         Copy::factory()->for($book)->create([
             'status' => CopyStatus::Available,
@@ -52,7 +53,7 @@ class ReserveBookTest extends TestCase
 
     public function test_returns_409_when_the_member_already_has_an_active_reservation(): void
     {
-        $user = User::factory()->create();
+        $user = $this->authenticateAsMember();
         $book = Book::factory()->create();
         Reservation::factory()
             ->for($user)
@@ -71,10 +72,19 @@ class ReserveBookTest extends TestCase
 
     public function test_returns_404_when_the_book_does_not_exist(): void
     {
-        User::factory()->create();
+        $this->authenticateAsMember();
 
         $this->postJson('/api/v1/reservations', [
             'book_id' => 999,
         ])->assertNotFound();
+    }
+
+    public function test_throws_user_not_found_when_the_reservation_owner_does_not_exist(): void
+    {
+        $book = Book::factory()->create();
+
+        $this->expectException(UserNotFoundException::class);
+
+        app(ReserveBook::class)->handle(bookId: $book->id, userId: 999);
     }
 }

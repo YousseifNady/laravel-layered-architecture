@@ -12,6 +12,8 @@ use App\Src\Presentation\Http\Resources\Reservation\ReservationResource;
 use App\Src\Presentation\Http\Responses\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 
 class ReservationController extends Controller
 {
@@ -20,6 +22,8 @@ class ReservationController extends Controller
         PaginateBookReservations $action,
         int $bookId
     ): JsonResponse {
+        Gate::authorize('reservations.viewAny');
+
         $filters = $request->validated();
 
         $reservations = $action->handle(
@@ -36,9 +40,14 @@ class ReservationController extends Controller
 
     public function reserveBook(ReserveBookRequest $request, ReserveBook $action): JsonResponse
     {
+        Gate::authorize('reservations.create');
+
         $data = $request->validated();
 
-        $returnedData = $action->handle(bookId: Arr::get($data, 'book_id'));
+        $returnedData = $action->handle(
+            bookId: Arr::get($data, 'book_id'),
+            userId: Auth::id()
+        );
 
         return ApiResponse::success(
             new ReservationResource($returnedData),
@@ -49,6 +58,8 @@ class ReservationController extends Controller
 
     public function cancel(CancelReservation $action, int $reservationId): JsonResponse
     {
+        Gate::authorize('reservations.cancel', [$reservationId]);
+
         $action->handle(reservationId: $reservationId);
 
         return ApiResponse::success(message: 'Reservation cancelled successfully');

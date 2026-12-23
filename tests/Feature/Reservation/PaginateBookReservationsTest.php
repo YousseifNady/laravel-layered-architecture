@@ -5,7 +5,6 @@ namespace Tests\Feature\Reservation;
 use App\Src\DataAccess\Enums\Reservation\ReservationStatus;
 use App\Src\DataAccess\Models\Book;
 use App\Src\DataAccess\Models\Reservation;
-use App\Src\DataAccess\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -16,9 +15,9 @@ class PaginateBookReservationsTest extends TestCase
 
     public function test_returns_active_book_reservations_in_queue_order_with_pagination(): void
     {
+        $member = $this->authenticateAsMember();
         $this->travelTo(Carbon::parse('2026-12-23 09:00:00'));
         $book = Book::factory()->create();
-        $member = User::factory()->create();
         $createdAt = Carbon::parse('2026-12-22 09:00:00');
         Reservation::factory()
             ->for($member)
@@ -59,11 +58,15 @@ class PaginateBookReservationsTest extends TestCase
 
     public function test_returns_404_when_the_book_does_not_exist(): void
     {
+        $this->authenticateAsMember();
+
         $this->getJson('/api/v1/books/999/reservations')->assertNotFound();
     }
 
     public function test_returns_422_when_the_reservation_page_is_invalid(): void
     {
+        $this->authenticateAsMember();
+
         $this->getJson('/api/v1/books/1/reservations?page=0')->assertUnprocessable();
     }
 }

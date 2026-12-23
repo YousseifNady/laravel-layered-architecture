@@ -21,7 +21,7 @@ class CancelReservationTest extends TestCase
     {
         Mail::fake();
 
-        $currentMember = User::factory()->create();
+        $currentMember = $this->authenticateAsMember();
         $nextMember = User::factory()->create();
         $book = Book::factory()->create();
         $copy = Copy::factory()->for($book)->create([
@@ -62,7 +62,7 @@ class CancelReservationTest extends TestCase
 
     public function test_cancelling_a_notified_reservation_releases_only_excess_on_hold_copies(): void
     {
-        $cancelledMember = User::factory()->create();
+        $cancelledMember = $this->authenticateAsMember();
         $remainingMember = User::factory()->create();
         $book = Book::factory()->create();
         Copy::factory()->count(2)->for($book)->create([
@@ -106,7 +106,7 @@ class CancelReservationTest extends TestCase
 
     public function test_cancelling_the_last_notified_reservation_releases_its_on_hold_copy(): void
     {
-        $user = User::factory()->create();
+        $user = $this->authenticateAsMember();
         $book = Book::factory()->create();
         $copy = Copy::factory()->for($book)->create([
             'status' => CopyStatus::OnHold,
@@ -131,7 +131,7 @@ class CancelReservationTest extends TestCase
 
     public function test_returns_409_when_cancelling_a_fulfilled_reservation(): void
     {
-        $user = User::factory()->create();
+        $user = $this->authenticateAsMember();
         $book = Book::factory()->create();
         $reservation = Reservation::factory()
             ->for($user)
@@ -146,6 +146,26 @@ class CancelReservationTest extends TestCase
         $this->assertDatabaseHas('reservations', [
             'id' => $reservation->id,
             'status' => ReservationStatus::Fulfilled->value,
+        ]);
+    }
+
+    public function test_librarian_can_cancel_another_members_reservation(): void
+    {
+        $this->authenticateAsLibrarian();
+        $book = Book::factory()->create();
+        $reservation = Reservation::factory()
+            ->for(User::factory()->create())
+            ->for($book)
+            ->create([
+                'status' => ReservationStatus::Waiting,
+            ]);
+
+        $this->postJson("/api/v1/reservations/{$reservation->id}/cancel")
+            ->assertOk();
+
+        $this->assertDatabaseHas('reservations', [
+            'id' => $reservation->id,
+            'status' => ReservationStatus::Cancelled->value,
         ]);
     }
 }

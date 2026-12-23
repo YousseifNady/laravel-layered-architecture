@@ -3,6 +3,7 @@
 namespace Tests\Feature\Fine;
 
 use App\Src\DataAccess\Models\Fine;
+use App\Src\DataAccess\Models\Loan;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -13,6 +14,7 @@ class PaginateFinesTest extends TestCase
 
     public function test_filters_paid_and_unpaid_fines(): void
     {
+        $this->authenticateAsLibrarian();
         $unpaidFine = Fine::factory()->create([
             'paid_at' => null,
         ]);
@@ -41,8 +43,26 @@ class PaginateFinesTest extends TestCase
             ->assertJsonPath('pagination.meta.total', 1);
     }
 
+    public function test_member_sees_only_their_own_fines(): void
+    {
+        $member = $this->authenticateAsMember();
+        $memberLoan = Loan::factory()->for($member)->create();
+        $memberFine = $memberLoan->fines()->create([
+            'user_id' => $member->id,
+            'amount' => 100,
+        ]);
+        Fine::factory()->create(['paid_at' => null]);
+
+        $this->getJson('/api/v1/fines?paid=false')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $memberFine->id)
+            ->assertJsonPath('pagination.meta.total', 1);
+    }
+
     public function test_returns_422_when_the_paid_filter_is_not_true_or_false(): void
     {
+        $this->authenticateAsMember();
+
         $this->getJson('/api/v1/fines?paid=unknown')->assertUnprocessable();
     }
 }

@@ -13,14 +13,20 @@ use App\Src\Presentation\Http\Resources\Loan\LoanResource;
 use App\Src\Presentation\Http\Responses\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 
 class LoanController extends Controller
 {
     public function index(IndexLoansRequest $request, PaginateLoans $action): JsonResponse
     {
+        Gate::authorize('loans.viewAny');
+
         $filters = $request->validated();
+        $userId = Gate::allows('loans.viewAll') ? null : Auth::id();
 
         $loans = $action->handle(
+            userId: $userId,
             status: Arr::get($filters, 'status'),
             perPage: Arr::get($filters, 'per_page'),
             page: Arr::get($filters, 'page')
@@ -32,11 +38,14 @@ class LoanController extends Controller
         );
     }
 
-    public function store(StoreLoanRequest $request, AddLoan $action)
+    public function store(StoreLoanRequest $request, AddLoan $action): JsonResponse
     {
+        Gate::authorize('loans.create');
+
         $data = $request->validated();
 
         $action->handle(
+            userId: Auth::id(),
             copyId: Arr::get($data, 'copy_id'),
             borrowedAt: Arr::get($data, 'borrowed_at'),
             dueAt: Arr::get($data, 'due_at')
@@ -50,6 +59,8 @@ class LoanController extends Controller
 
     public function returnCopy(ReturnCopy $action, int $loanId): JsonResponse
     {
+        Gate::authorize('loans.return');
+
         $returnedLoan = $action->handle(loanId: $loanId);
 
         $responseData = new LoanResource($returnedLoan);
@@ -62,6 +73,8 @@ class LoanController extends Controller
 
     public function renew(RenewLoan $action, int $loanId): JsonResponse
     {
+        Gate::authorize('loans.renew', [$loanId]);
+
         $action->handle(loanId: $loanId);
 
         return ApiResponse::success(message: 'Loan renewed successfully');
