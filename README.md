@@ -16,11 +16,17 @@ This repository demonstrates how to structure a Laravel project into well-define
 
 Each architectural approach lives on its own dedicated branch with its own `README.md` explaining the layer design, directory structure, and Laravel adaptations:
 
-| Branch | Description |
-| :--- | :--- |
-| `main` | Repository overview, core goals, and base Laravel skeleton |
-| [`3-layer-architecture`](../../tree/3-layer-architecture) | Classic **3-Layer Architecture** (`Presentation`, `Business`, `DataAccess`) under `app/Src/` |
-| *(Second branch — upcoming)* | Second layered architecture implementation *(to be added)* |
+| Branch | Description | Status |
+| :--- | :--- | :--- |
+| `main` | Repository overview, core goals, and base Laravel skeleton | Overview |
+| [`3-layer-architecture`](../../tree/3-layer-architecture) | Classic **3-Layer Architecture** (`Presentation`, `Business`, `DataAccess`) under `app/Src/` | Complete; tagged [`v1-3-layers`](../../tree/v1-3-layers) |
+| `4-layer-architecture` | Follow-up architecture comparison | Planned; not created yet. It will start from `v1-3-layers`. |
+
+The next branch is deliberately not based on `main`; once that work begins, create it from the tagged three-layer snapshot:
+
+```bash
+git checkout -b 4-layer-architecture v1-3-layers
+```
 
 ---
 
@@ -49,7 +55,7 @@ Each architectural approach lives on its own dedicated branch with its own `READ
    php artisan key:generate
    ```
 
-2. Switch to an architecture branch to explore its implementation and read its branch-specific `README.md`:
+2. Switch to the completed architecture branch to explore its implementation and read its branch-specific `README.md`:
    ```bash
    git checkout 3-layer-architecture
    ```
