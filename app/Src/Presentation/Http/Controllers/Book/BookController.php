@@ -3,10 +3,10 @@
 namespace App\Src\Presentation\Http\Controllers\Book;
 
 use App\Src\Business\Actions\Book\AddBook;
-use App\Src\Business\Actions\Book\BorrowBook;
 use App\Src\Presentation\Http\Controllers\Controller;
 use App\Src\Presentation\Http\Requests\Book\StoreBookRequest;
 use App\Src\Presentation\Http\Responses\ApiResponse;
+use Illuminate\Support\Arr;
 
 class BookController extends Controller
 {
@@ -15,23 +15,16 @@ class BookController extends Controller
         $data = $request->validated();
 
         $action->handle(
-            title: $data['title'],
-            author: $data['author'],
-            isbn: $data['isbn'],
-            dailyFineRate: $data['daily_fine_rate'],
-            price: $data['price']
+            title: Arr::get($data, 'title'),
+            author: Arr::get($data, 'author'),
+            isbn: Arr::get($data, 'isbn'),
+            dailyFineRate: Arr::get($data, 'daily_fine_rate'),
+            price: Arr::get($data, 'price')
         );
 
         return ApiResponse::success(
             message: 'Book created successfully',
             status: 201
         );
-    }
-
-    public function borrow(BorrowBook $action, int $bookId)
-    {
-        $action->handle(bookId: $bookId);
-
-        return ApiResponse::success(message: 'Book borrowed successfully');
     }
 }

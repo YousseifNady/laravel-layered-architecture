@@ -123,13 +123,17 @@ The layers are **strict**:
 - Business exceptions are mapped to HTTP responses in `Presentation/Exceptions`. `ValidationException` and Form Requests belong to Presentation.
 - **Mass assignment:** `role` on `User` is deliberately **not** in `#[Fillable]`. Otherwise `User::create($request->all())` would let a visitor register as a librarian by sending `role=librarian`. The role is set explicitly inside an Action. It is still cast to the `UserRole` enum.
 
+### Passing validated request data to Actions
+
+Controllers obtain validated input once, then map its fields to named Action arguments with `Arr::get($data, 'field_name')`. A Form Request may normalize transport values before validation; for example, `paid=true|false` is normalized to a boolean and validated with Laravel's `boolean` rule. Optional fields can be absent; `Arr::get()` returns `null`, allowing the Action to apply its own defaults. Required fields are guaranteed by the Form Request, and route parameters are passed directly. Controllers should not add `isset()` fallbacks, casts, or duplicate defaults for validated fields, and neither Controllers nor Form Requests should import DataAccess classes.
+
 **Known limitation of this architecture:** the Business layer depends directly on Eloquent (Active Record), so business logic is coupled to the persistence mechanism. Solving this is the point of the next branch.
 
 ---
 
 ## Data Conventions
 
-- **Enums are the single source of truth.** Status/role columns are plain `string` columns, and the enum (with its Eloquent cast and `Rule::enum()` in Form Requests) is what defines the allowed values. Migrations do **not** import enums, so changing an enum never silently changes an old migration. Default values are set in the Model or in the Action, not hard-coded in a migration.
+- **Persisted enums live in DataAccess.** Status/role columns are plain `string` columns, and Eloquent casts use the corresponding enum. Migrations do **not** import enums, so changing an enum never silently changes an old migration. Controllers and Form Requests do not import DataAccess enums: requests validate transport-level values, and Actions convert validated strings to enums when needed. Default values are set in the Model or in the Action, not hard-coded in a migration.
 - **Money** (`price`, `daily_fine_rate`, fine `amount`) is stored as integers.
 - **Indexes** follow the queries the rules need (a member's active loans, available copies of a book, the reservation queue of a book, overdue loans, a member's unpaid fines).
 
@@ -235,6 +239,18 @@ The renewal route is `POST /api/v1/loans/{loanId}/renew`. The `RenewLoan` Action
 A successful renewal adds `library.loan_days` to the existing `due_at` value and increments `renewals_count`. Unpaid fines block borrowing only; they do not prevent renewal.
 
 The overdue check is intentionally repeated in `ReturnCopy`, `RenewLoan`, and the overdue-processing Job rather than shared across layers. This is a known limitation of the current architecture. SQLite ignores `lockForUpdate()`, so testing real concurrent renewals requires MySQL or PostgreSQL.
+
+## Paginated Read Endpoints
+
+The read endpoints are `GET /api/v1/loans`, `GET /api/v1/fines`, and `GET /api/v1/books/{bookId}/reservations`. Loans accept `status=active|returned`, and fines accept `paid=true|false` (also `1|0`). Book reservations return the active queue (`waiting` and `notified`) ordered by creation time and then ID.
+
+All three endpoints accept optional `page` and `per_page` inputs. The shared request concern validates them without setting defaults and limits `per_page` to 100. The shared action concern applies page `1` and 15 records per page when those inputs are omitted. The fine filter accepts `paid=true|false`; its Form Request normalizes the validated value to a boolean, which the Action handles. Actions return Laravel `LengthAwarePaginator` instances and preserve filters in pagination links.
+
+Paginated responses use one `ApiResponse::paginated()` envelope: `success`, `message`, `data`, and a `pagination` object containing Laravel's `links` and `meta`.
+
+The strict-mode loan query eager-loads `copy.book` and `fines` before `LoanResource` serialization. Fines expose their IDs through `FineResource` so clients can use them with the payment endpoint.
+
+These simple reads still require a Form Request, an Action, a controller method, a Resource, and route wiring. That ceremony is a cost of the strict layer boundaries; the same shape repeats in the 4-layer branch, where it motivates separating reads from writes (CQRS) as a possible next step.
 
 ---
 

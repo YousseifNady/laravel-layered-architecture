@@ -6,6 +6,7 @@ use App\Src\Business\Actions\Copy\AddCopy;
 use App\Src\Presentation\Http\Controllers\Controller;
 use App\Src\Presentation\Http\Requests\Copy\StoreCopyRequest;
 use App\Src\Presentation\Http\Responses\ApiResponse;
+use Illuminate\Support\Arr;
 
 class CopyController extends Controller
 {
@@ -14,8 +15,8 @@ class CopyController extends Controller
         $data = $request->validated();
 
         $action->handle(
-            bookId: $data['book_id'],
-            barcode: $data['barcode']
+            bookId: Arr::get($data, 'book_id'),
+            barcode: Arr::get($data, 'barcode')
         );
 
         return ApiResponse::success(

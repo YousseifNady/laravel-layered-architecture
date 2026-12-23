@@ -15,6 +15,7 @@ class FineResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
+            'id' => $this->id,
             'amount' => $this->amount,
             'paid' => $this->paid_at !== null,
         ];

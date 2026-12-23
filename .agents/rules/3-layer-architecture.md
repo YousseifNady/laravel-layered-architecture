@@ -48,6 +48,15 @@ Presentation  ──▶  Business  ──▶  DataAccess
 - **HTTP isolation**: Business classes (`Actions`, `Events`, `Listeners`, `Exceptions`, `Jobs`, `Mail`, `Policies`) must NOT import `Illuminate\Http\Request`, `ValidationException`, or HTTP response helpers.
 - **Authorization**: Controllers call `$this->authorize(...)` (or `Gate`) using Policies from `Business/Policies`.
 
+## Controller Request-to-Action Mapping
+
+- Obtain validated input once with `$request->validated()` and keep the result in `$data` or `$filters`. Form Requests may normalize transport values before validation.
+- Map validated fields to Action arguments with `Illuminate\Support\Arr::get($data, 'field_name')`.
+- Do not use direct array access, `isset()` fallbacks, or casts in Controllers for validated request fields.
+- Optional inputs may be absent; pass the `null` returned by `Arr::get()` so the Action can apply its own defaults.
+- Required fields are guaranteed by the Form Request. Pass route parameters directly rather than reading them from validated request data.
+- Controllers and Form Requests must not import `App\Src\DataAccess` classes. Form Requests validate/normalize transport values; Actions convert validated strings to DataAccess enums when needed.
+
 ## Generating Files with Artisan
 
 Never run bare `php artisan make:*` commands (they target Laravel's default `app/` folders). Always pass the full `App\Src\...` class name:

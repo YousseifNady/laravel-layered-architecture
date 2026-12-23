@@ -3,6 +3,7 @@
 namespace App\Src\Presentation\Http\Responses;
 
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class ApiResponse
 {
@@ -17,6 +18,24 @@ class ApiResponse
             'message' => $message,
             'data' => $data,
         ], $status);
+    }
+
+    public static function paginated(
+        AnonymousResourceCollection $data,
+        string $message
+    ): JsonResponse {
+        $resourceResponse = $data->response();
+        $resourceData = $resourceResponse->getData(true);
+
+        return response()->json([
+            'success' => true,
+            'message' => $message,
+            'data' => $resourceData['data'],
+            'pagination' => [
+                'links' => $resourceData['links'],
+                'meta' => $resourceData['meta'],
+            ],
+        ], $resourceResponse->getStatusCode());
     }
 
     public static function error(
